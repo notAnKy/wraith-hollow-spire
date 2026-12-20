@@ -134,7 +134,8 @@ applySettings(settings)
 
 // ---- game states: menu (city flyover), playing, paused ----
 let state = 'menu'
-const lockMouse = () => canvas.requestPointerLock?.()
+// the browser may refuse the lock (clicked too soon after Esc, or inside a frame): not an error
+const lockMouse = () => canvas.requestPointerLock?.()?.catch?.(() => {})
 const menu = new Menu({
   settings,
   onApply: applySettings,

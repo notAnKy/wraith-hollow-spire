@@ -22,7 +22,7 @@ export class Input {
 
     el.addEventListener('mousedown', (e) => {
       if (!this.locked) {
-        el.requestPointerLock?.()
+        el.requestPointerLock?.()?.catch?.(() => {})
         return
       }
       const code = MOUSE[e.button]

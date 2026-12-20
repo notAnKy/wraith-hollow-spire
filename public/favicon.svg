@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><radialGradient id="g" cx="50%" cy="55%" r="45%"><stop offset="0" stop-color="#ff2e9a" stop-opacity=".35"/><stop offset="1" stop-color="#ff2e9a" stop-opacity="0"/></radialGradient></defs>
+  <rect width="512" height="512" rx="102" fill="#1c0d33"/>
+  <rect width="512" height="512" rx="102" fill="url(#g)"/>
+  <polygon points="95.2,133.5 166.4,421.9 216.4,419.3 243.8,351.5 255.7,417.2 305.8,414.6 445.4,115.2 377.2,167.1 297.1,336.2 262.3,192.9 193.5,341.6 152.1,178.9" fill="#0b0710"/>
+  <polygon points="84.5,123.7 155.6,412.0 205.7,409.4 233.1,341.7 245.0,407.4 295.0,404.7 434.7,105.3 366.5,157.3 286.4,326.3 251.6,183.0 182.8,331.8 141.3,169.1" fill="#ff2438" stroke="#0b0710" stroke-width="13" stroke-linejoin="miter"/>
+  <polygon points="66.6,108.5 137.7,396.8 187.8,394.2 215.2,326.5 227.1,392.1 277.1,389.5 416.8,90.1 348.6,142.1 268.5,311.1 233.7,167.8 164.9,316.6 123.4,153.9" fill="#efe4d2" stroke="#0b0710" stroke-width="13" stroke-linejoin="miter"/>
+</svg>
