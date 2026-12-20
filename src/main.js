@@ -338,4 +338,4 @@ await loading.finish()
 menu.ready()
 
 // Handy in the browser console while tuning: __wraith.TUNE.pullMax = 45
-window.__wraith = { player, rig, world, TUNE, input, renderer, scene, sound, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }
+window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }
