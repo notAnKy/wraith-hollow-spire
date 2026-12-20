@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WRAITH — Hollow Spire</title>
+    <style>
+      :root {
+        --ink: #05040a;
+        --violet: #3a1b5c;
+        --magenta: #ff2e9a;
+        --paper: #f6f1ff;
+        --cyan: #ff2438; /* Wraith's accent (was cyan); the variable name is kept */
+        --font: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #120a24; }
+      canvas#game { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+      .hud { position: fixed; inset: 0; pointer-events: none; font-family: var(--font); color: var(--paper); }
+
+      #vignette {
+        position: absolute; inset: 0; opacity: 0;
+        background: radial-gradient(ellipse at center, transparent 45%, rgba(18, 10, 36, 0.85) 100%);
+      }
+      #crosshair {
+        position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+        background: var(--paper); border-radius: 50%; opacity: 0.7;
+      }
+      #marker {
+        position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+        border: 2px solid var(--cyan); transform: rotate(45deg); display: none;
+        box-shadow: 0 0 12px rgba(255, 36, 56, 0.6);
+      }
+      #marker.perch { border-radius: 50%; transform: none; }
+      #marker.wall { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-width: 2px; opacity: 0.8; }
+
+      /* the speed, drawn like the logo: inked numerals with a red plate off register */
+      #readout { position: absolute; right: 34px; bottom: 30px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; transform: rotate(-2deg); }
+      #speedRow { display: flex; align-items: flex-end; gap: 7px; }
+      #speed { font-family: Impact, 'Haettenschweiler', 'Bahnschrift', sans-serif; font-size: 64px; line-height: 0.85; color: var(--paper);
+        -webkit-text-stroke: 2px var(--ink); text-shadow: 4px 4px 0 var(--red), 7px 7px 0 var(--ink); font-variant-numeric: tabular-nums; transform: skewX(-8deg); }
+      #readout .unit { font-family: Impact, 'Bahnschrift', sans-serif; font-size: 14px; letter-spacing: 0.08em; background: var(--ink); color: var(--paper); padding: 2px 6px 1px; margin-bottom: 5px; }
+      #tags { display: flex; gap: 8px; align-items: center; }
+      #state { font-family: Impact, 'Bahnschrift', sans-serif; font-size: 15px; letter-spacing: 0.1em; text-transform: uppercase; background: var(--paper); color: var(--ink);
+        border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 2px 9px 1px; transform: rotate(1.5deg); }
+      #alt { font-family: 'Bahnschrift', sans-serif; font-weight: 700; font-size: 12px; letter-spacing: 0.18em; color: var(--paper); text-shadow: 1px 1px 0 var(--ink); }
+      #boost { display: flex; gap: 6px; }
+      .pip { width: 40px; height: 9px; background: rgba(239, 228, 210, 0.16); border: 2px solid var(--ink); transform: skewX(-20deg); box-shadow: 2px 2px 0 var(--ink); overflow: hidden; }
+      .pip i { display: block; height: 100%; width: 0; background: var(--red); }
+
+      #flash {
+        position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%);
+        font-size: 30px; font-weight: 700; letter-spacing: 0.4em; color: var(--cyan);
+        opacity: 0; transition: opacity 0.5s ease-out; text-shadow: 0 0 18px rgba(255, 36, 56, 0.7);
+      }
+      #flash.on { opacity: 1; transition: none; }
+      #fps { position: absolute; right: 16px; top: 12px; font-size: 11px; letter-spacing: 0.1em; opacity: 0.45; }
+      #quality { position: absolute; right: 16px; top: 28px; font-size: 10px; letter-spacing: 0.14em; opacity: 0.35; }
+
+      /* the key card: a small inked panel, paper key caps, short words */
+      #help { position: absolute; left: 28px; bottom: 26px; display: grid; grid-template-columns: max-content 1fr; gap: 5px 10px; align-items: center;
+        padding: 10px 14px 9px; background: rgba(11, 7, 16, 0.74); border: 2px solid var(--ink); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55); transform: rotate(-1deg); }
+      #help kbd { justify-self: start; font-family: Impact, 'Bahnschrift', sans-serif; font-size: 13px; letter-spacing: 0.05em; color: var(--ink); background: var(--paper);
+        border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--red); padding: 1px 6px 0; min-width: 12px; text-align: center; }
+      #help span { font-family: 'Bahnschrift', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.16em; color: var(--paper); text-transform: uppercase; }
+      #help .foot { grid-column: 1 / -1; font-size: 9.5px; opacity: 0.55; letter-spacing: 0.18em; margin-top: 2px; }
+
+      /* ---------- menu: comic-noir, printed and inked ---------- */
+      :root { --ink: #0b0710; --paper: #efe4d2; --red: #ff2438; --hot: #ff2e9a; }
+      body.in-menu .hud { opacity: 0; pointer-events: none; }
+      /* while loading: only the logo and the bar */
+      body.loading .hud, body.loading #hint, body.loading #help, body.loading #fps, body.loading #quality { opacity: 0 !important; pointer-events: none; }
+      .hud { transition: opacity 0.4s; }
+      #menu { position: fixed; inset: 0; font-family: 'Bahnschrift', 'Arial Narrow', sans-serif; font-stretch: condensed; color: var(--paper); user-select: none; }
+      #menu.hidden { display: none; }
+      /* the city behind, darkened on the left, printed with a halftone screen */
+      #menu .shade { position: absolute; inset: 0; pointer-events: none;
+        background: linear-gradient(100deg, rgba(11, 7, 16, 0.94) 0%, rgba(11, 7, 16, 0.72) 36%, rgba(11, 7, 16, 0) 72%); }
+      #menu .scan { position: absolute; inset: 0; pointer-events: none; opacity: 0.35; mix-blend-mode: multiply;
+        background-image: radial-gradient(rgba(0, 0, 0, 0.9) 22%, transparent 24%); background-size: 6px 6px; }
+      #menu .side { position: absolute; left: 6vw; top: 50%; transform: translateY(-52%); width: min(560px, 84vw); }
+      /* the title: heavy slanted letters, inked outline, a red plate printed slightly off register */
+      .logo { font-family: Impact, 'Haettenschweiler', 'Bahnschrift', sans-serif; font-size: clamp(84px, 11vw, 168px); line-height: 0.82;
+        letter-spacing: 0.02em; color: var(--paper); transform: skewX(-9deg) rotate(-3deg); transform-origin: left;
+        -webkit-text-stroke: 3px var(--ink); text-shadow: 7px 6px 0 var(--red), 12px 11px 0 var(--ink); display: inline-block; }
+      .tag { display: inline-block; margin: 26px 0 40px 8px; padding: 6px 16px 5px; background: var(--paper); color: var(--ink);
+        font-weight: 700; font-size: 17px; letter-spacing: 0.35em; transform: rotate(-2deg); box-shadow: 5px 5px 0 var(--ink);
+        border: 2px solid var(--ink); }
+      .list { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+      .list[hidden] { display: none; }
+      /* sticker buttons: inked border, hard comic shadow, a drawn icon, a little tilt */
+      .list button { all: unset; cursor: pointer; position: relative; display: flex; align-items: center; gap: 14px;
+        padding: 10px 30px 9px 26px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink);
+        font-family: Impact, 'Bahnschrift', sans-serif; font-size: 30px; letter-spacing: 0.06em; box-shadow: 6px 6px 0 var(--ink);
+        transform: rotate(var(--tilt, -1.2deg)); transition: transform 0.12s, box-shadow 0.12s, background 0.12s; }
+      .list button:nth-child(2) { --tilt: 0.8deg; }
+      .list button:nth-child(3) { --tilt: -0.6deg; }
+      .list button:nth-child(4) { --tilt: 1.1deg; }
+      .list button:nth-child(5) { --tilt: -0.9deg; }
+      .list button svg { width: 26px; height: 26px; flex: none; }
+      .list button.on, .list button:hover { background: var(--red); color: var(--paper); transform: rotate(0deg) translate(10px, -2px) scale(1.04);
+        box-shadow: 9px 9px 0 var(--ink); }
+      .list button:active { transform: translate(14px, 2px); box-shadow: 3px 3px 0 var(--ink); }
+      .hint { position: absolute; left: 6vw; bottom: 4.5vh; font-size: 13px; letter-spacing: 0.22em; opacity: 0.7; font-weight: 600; }
+      /* panels: a comic panel on printed paper */
+      .panel { position: absolute; right: 5vw; top: 50%; transform: translateY(-50%) rotate(0.6deg); width: min(560px, 88vw); padding: 30px 34px 26px;
+        background-color: var(--paper); color: var(--ink); border: 4px solid var(--ink); box-shadow: 12px 12px 0 var(--ink);
+        background-image: radial-gradient(rgba(255, 36, 56, 0.16) 18%, transparent 20%); background-size: 8px 8px; animation: slam 0.22s ease-out; }
+      .panel[hidden] { display: none; }
+      @keyframes slam { from { opacity: 0; transform: translate(40px, -50%) rotate(4deg) scale(1.04); } }
+      .panel h3 { margin: -30px -34px 20px; padding: 12px 34px 10px; background: var(--ink); color: var(--paper);
+        font-family: Impact, 'Bahnschrift', sans-serif; font-size: 34px; font-weight: 400; letter-spacing: 0.08em; transform: skewX(-6deg); }
+      .panel h3::after { content: ''; display: inline-block; width: 64px; height: 6px; margin-left: 16px; vertical-align: middle; background: var(--red); transform: rotate(-12deg); }
+      .row { display: flex; align-items: center; justify-content: space-between; padding: 11px 0; border-bottom: 2px dashed rgba(11, 7, 16, 0.25);
+        font-size: 17px; font-weight: 700; letter-spacing: 0.08em; }
+      .chips { display: flex; gap: 0; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+      .chips button { all: unset; cursor: pointer; padding: 5px 13px 4px; font-size: 14px; font-weight: 700; letter-spacing: 0.12em; background: var(--paper); }
+      .chips button + button { border-left: 3px solid var(--ink); }
+      .chips button.on { background: var(--red); color: var(--paper); }
+      .row input[type=range] { width: 190px; accent-color: #ff2438; }
+      .keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; font-size: 15px; font-weight: 600; letter-spacing: 0.04em; }
+      .keys b { background: var(--ink); color: var(--paper); padding: 3px 9px 2px; font-family: Impact, 'Bahnschrift', sans-serif; font-weight: 400; letter-spacing: 0.06em; justify-self: start; }
+      .credits { font-size: 16px; line-height: 1.75; font-weight: 600; }
+      /* loading: a comic panel strip, ink border, a red striped fill that crawls, the stage and a percentage */
+      #loading { width: min(460px, 80vw); margin: 4px 0 0 6px; transform: rotate(-1deg); transition: opacity 0.3s, transform 0.3s; }
+      #loadtrack { height: 26px; background: var(--paper); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); overflow: hidden; }
+      #loadbar { height: 100%; width: 0; border-right: 3px solid var(--ink);
+        background: repeating-linear-gradient(-45deg, var(--red) 0 12px, #c5122a 12px 24px); background-size: 34px 34px; animation: crawl 0.7s linear infinite; }
+      @keyframes crawl { to { background-position: 34px 0; } }
+      #loadtext { display: flex; justify-content: space-between; margin: 14px 2px 0; font-size: 14px; font-weight: 700; letter-spacing: 0.22em; color: var(--paper); }
+      #loadpct { font-family: Impact, 'Bahnschrift', sans-serif; font-size: 22px; letter-spacing: 0.04em; color: var(--red); margin-top: -6px; }
+      #loading.done { opacity: 0; transform: translateY(-8px) rotate(-1deg); pointer-events: none; position: absolute; }
+      #loadtext.done { display: flex; }
+      /* when the menu opens, its buttons drop in one after another */
+      .list:not([hidden]) button { animation: drop 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+      .list:not([hidden]) button:nth-child(2) { animation-delay: 0.05s; }
+      .list:not([hidden]) button:nth-child(3) { animation-delay: 0.1s; }
+      .list:not([hidden]) button:nth-child(4) { animation-delay: 0.15s; }
+      .list:not([hidden]) button:nth-child(5) { animation-delay: 0.2s; }
+      @keyframes drop { from { opacity: 0; transform: translate(-30px, -6px) rotate(-4deg); } }
+    </style>
+  </head>
+  <body class="in-menu loading">
+    <canvas id="game"></canvas>
+    <div class="hud">
+      <div id="vignette"></div>
+      <div id="crosshair"></div>
+      <div id="marker"></div>
+      <div id="flash"></div>
+      <div id="fps"></div>
+      <div id="quality"></div>
+      <div id="help"></div>
+      <div id="readout">
+        <div id="speedRow"><span id="speed">0</span><span class="unit">M/S</span></div>
+        <div id="tags"><span id="alt">0 M</span><span id="state">ground</span></div>
+        <div id="boost"><div class="pip"><i></i></div><div class="pip"><i></i></div></div>
+      </div>
+    </div>
+    <div id="menu">
+      <div class="shade"></div>
+      <div class="scan"></div>
+      <div class="side">
+        <div class="logo">WRAITH</div>
+        <div class="tag">HOLLOW SPIRE</div>
+        <div id="loading">
+          <div id="loadtrack"><div id="loadbar"></div></div>
+          <p id="loadtext"><span id="loadlabel">WAKING UP</span><span id="loadpct">0%</span></p>
+        </div>
+        <nav class="list" id="mainList" hidden>
+          <button data-act="play">PLAY</button>
+          <button data-act="settings">SETTINGS</button>
+          <button data-act="controls">CONTROLS</button>
+          <button data-act="credits">CREDITS</button>
+        </nav>
+        <nav class="list" id="pauseList" hidden>
+          <button data-act="resume">RESUME</button>
+          <button data-act="settings">SETTINGS</button>
+          <button data-act="controls">CONTROLS</button>
+          <button data-act="restart">BACK TO THE SPIRE</button>
+          <button data-act="quit">QUIT TO MENU</button>
+        </nav>
+      </div>
+      <section class="panel" id="panel-settings" hidden>
+        <h3>SETTINGS</h3>
+        <div class="row"><span>GRAPHICS</span><span class="chips" data-set="quality"><button data-v="low">LOW</button><button data-v="medium">MEDIUM</button><button data-v="high">HIGH</button></span></div>
+        <div class="row"><span>RAIN</span><span class="chips" data-set="rain"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
+        <div class="row"><span>COLOUR SPLIT AT SPEED</span><span class="chips" data-set="slip"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
+        <div class="row"><span>KEYBOARD</span><span class="chips" data-set="keys"><button data-v="auto">AUTO</button><button data-v="qwerty">QWERTY</button><button data-v="azerty">AZERTY</button></span></div>
+        <div class="row"><span>INVERT MOUSE Y</span><span class="chips" data-set="invert"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
+        <div class="row"><span>SHOW FPS</span><span class="chips" data-set="fps"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
+        <div class="row"><span>VOLUME · M MUTES</span><input type="range" min="0" max="1" step="0.05" data-set="volume" /></div>
+        <div class="row"><span>SWING ASSIST</span><input type="range" min="0" max="1" step="0.1" data-set="assist" /></div>
+        <div class="row"><span>REDUCED MOTION</span><span class="chips" data-set="motion"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
+        <div class="row"><span>CAMERA DISTANCE</span><input type="range" min="0.7" max="1.8" step="0.05" data-set="cam" /></div>
+        <div class="row"><span>MOUSE SENSITIVITY</span><input type="range" min="0.3" max="2.5" step="0.05" data-set="sens" /></div>
+      </section>
+      <section class="panel" id="panel-controls" hidden>
+        <h3>CONTROLS</h3>
+        <div class="keys" id="keys"></div>
+      </section>
+      <section class="panel" id="panel-credits" hidden>
+        <h3>CREDITS</h3>
+        <div class="credits">WRAITH · HOLLOW SPIRE<br />Built in Three.js (WebGPU).<br /><br />
+          Surfaces painted in code, after the brushed-swatch technique of swing (earthtojake, MIT).<br />
+          Night sky and street models: Poly Haven (CC0).<br />
+          Hero body and animations: Quaternius (CC0).</div>
+      </section>
+      <div class="hint" id="hint">↑ ↓ CHOOSE &nbsp;·&nbsp; ENTER SELECT &nbsp;·&nbsp; ESC BACK</div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

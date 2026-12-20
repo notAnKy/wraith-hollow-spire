@@ -1,0 +1,15 @@
+node_modules
+dist
+downloads
+
+# old photo textures: nothing loads them since the city is drawn in ink (93 MB)
+public/assets/textures/
+
+# local tool settings and secrets
+.claude/
+.env*
+*.log
+
+# models nothing loads
+public/assets/models/modular_electric_cables/
+public/assets/models/modular_metal_gutter/

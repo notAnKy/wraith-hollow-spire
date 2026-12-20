@@ -1,0 +1,350 @@
+import * as THREE from 'three/webgpu'
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
+import { vec3, float, abs, dot, normalize, normalWorld, positionWorld, cameraPosition, smoothstep, max } from 'three/tsl'
+import { inkKey } from '../render/ink.js'
+
+// Wraith's accent: hot red, the one colour on him that glows against the black suit
+const ACCENT = new THREE.Color(0xff2438)
+const damp = (k, dt) => 1 - Math.exp(-k * dt)
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+const HIP = 1.0 // pitch/bank pivot height
+const _rope = new THREE.Vector3()
+const _yUp = new THREE.Vector3(0, 1, 0)
+const _sa = new THREE.Vector3()
+const _sb = new THREE.Vector3()
+const _cur = new THREE.Vector3()
+const _want = new THREE.Vector3()
+const _qd = new THREE.Quaternion()
+const _pq = new THREE.Quaternion()
+const _qx = new THREE.Quaternion()
+const _qt = new THREE.Quaternion()
+
+// The suit, inked the way comics draw a black costume: near-black with hard blue-violet highlight
+// shapes on the side facing the light, a sharp sliver of shine, and a hot red rim where the body
+// turns away against the city behind. Unlit (it carries its own light), so it matches the city's ink.
+function inkSuit({ base = vec3(0.01, 0.01, 0.022), hi = vec3(0.07, 0.09, 0.22), shine = 0.35, rim = 0.8, side } = {}) {
+  const m = new THREE.MeshBasicNodeMaterial(side !== undefined ? { side } : {})
+  const N = normalWorld
+  const V = normalize(cameraPosition.sub(positionWorld))
+  const nl = dot(N, inkKey.dir)
+  const fill = N.y.mul(0.5).add(0.5)
+  const broad = smoothstep(0.5, 0.56, nl)
+  const sliver = smoothstep(0.955, 0.968, dot(N, normalize(inkKey.dir.add(V))))
+  const edge = smoothstep(0.74, 0.8, float(1).sub(abs(dot(N, V))))
+  m.colorNode = base.mul(fill.mul(0.5).add(0.6)).add(hi.mul(broad)).add(vec3(0.5, 0.56, 0.8).mul(sliver).mul(shine))
+  m.emissiveNode = vec3(1.0, 0.16, 0.3).mul(edge).mul(rim).mul(max(float(0.35), float(1).sub(broad)))
+  return m
+}
+function suitMaterial() {
+  return inkSuit()
+}
+
+function wingShape() {
+  const s = new THREE.Shape()
+  s.moveTo(0, 0.05)
+  s.lineTo(2.2, 0.32)
+  s.lineTo(1.85, -0.22)
+  s.lineTo(1.48, -0.12)
+  s.lineTo(1.08, -0.5)
+  s.lineTo(0.66, -0.38)
+  s.lineTo(0.18, -0.95)
+  s.lineTo(0, -0.88)
+  s.closePath()
+  return s
+}
+
+// Wraith: the Quaternius superhero body in a black suit, with our own helmet, emblem and blade wings.
+export class WraithModel {
+  constructor(scene, hero) {
+    this.root = new THREE.Group()
+    this.body = new THREE.Group()
+    this.body.position.y = HIP
+    this.root.add(this.body)
+    scene.add(this.root)
+
+    const model = SkeletonUtils.clone(hero.scene)
+    model.position.y = -HIP
+    this.body.add(model)
+    this.model = model
+
+    const suit = suitMaterial(null)
+    model.traverse((o) => {
+      if (!o.isMesh) return
+      o.frustumCulled = false
+      o.castShadow = true
+      if (o.isSkinnedMesh && o.name.includes('SuperHero')) {
+        o.material = suit
+      } else {
+        o.visible = false // eyes and brows sit under the helmet
+      }
+    })
+    void suit
+
+    const bone = (n) => model.getObjectByName(n)
+    this.bones = {}
+    for (const n of ['Head', 'spine_03', 'pelvis', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r']) {
+      this.bones[n] = bone(n)
+    }
+    // Bind pose (a T-pose): arms straight out. Blending arms toward it spreads them along the wings.
+    this.bind = {}
+    for (const [n, b] of Object.entries(this.bones)) if (b) this.bind[n] = b.quaternion.clone()
+
+    // Which way is the model facing? The chest sits in front of the spine, so measure it.
+    this.root.updateMatrixWorld(true)
+    const headPos = this.bones.Head.getWorldPosition(new THREE.Vector3())
+    const chestPos = this.bones.spine_03.getWorldPosition(new THREE.Vector3())
+    const box = new THREE.Box3().setFromObject(model.getObjectByName('SuperHero_Male') ?? model)
+    // glTF characters face +Z; our game's forward is -Z, so turn the model round
+    model.rotation.y = Math.PI
+    this.root.updateMatrixWorld(true)
+    const fwd = new THREE.Vector3(0, 0, -1)
+    headPos.copy(this.bones.Head.getWorldPosition(new THREE.Vector3()))
+    chestPos.copy(this.bones.spine_03.getWorldPosition(new THREE.Vector3()))
+    void box
+
+    // ---- helmet: a smooth cowl, swept-back fins, angled white eyes, a cyan line round the visor ----
+    const helmetMat = inkSuit({ base: vec3(0.008, 0.008, 0.018), hi: vec3(0.08, 0.1, 0.26), shine: 0.6 })
+    const helmet = new THREE.Group()
+    const center = headPos.clone().add(new THREE.Vector3(0, 0.085, 0)).addScaledVector(fwd, 0.015)
+    helmet.position.copy(center)
+    const cowl = new THREE.Mesh(new THREE.SphereGeometry(0.128, 32, 24), helmetMat)
+    cowl.scale.set(0.95, 1.12, 1.08)
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16), helmetMat)
+    jaw.scale.set(0.95, 0.8, 1.0)
+    jaw.position.set(0, -0.07, -0.025)
+    helmet.add(cowl, jaw)
+    for (const s of [-1, 1]) {
+      // fins sweep back from the temples: a wraith's crest, not ears
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.2, 4), helmetMat)
+      fin.position.set(s * 0.09, 0.06, 0.07)
+      fin.rotation.set(1.15, 0, -s * 0.35)
+      helmet.add(fin)
+      const eye = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.016), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 9, 9), side: THREE.DoubleSide }))
+      eye.position.set(s * 0.045, 0.005, -0.134)
+      eye.rotation.set(0, Math.PI, s * -0.3)
+      helmet.add(eye)
+    }
+    const visor = new THREE.Mesh(
+      new THREE.TorusGeometry(0.115, 0.0035, 6, 40, Math.PI * 0.9),
+      new THREE.MeshBasicMaterial({ color: ACCENT.clone().multiplyScalar(4) }),
+    )
+    visor.position.set(0, -0.012, -0.012)
+    visor.rotation.set(Math.PI / 2 - 0.12, 0, Math.PI * 1.05)
+    visor.scale.set(1, 1.12, 1)
+    helmet.add(visor)
+    helmet.traverse((o) => (o.castShadow = true))
+    this.root.add(helmet)
+    this.root.updateMatrixWorld(true)
+    this.bones.Head.attach(helmet)
+
+    // ---- emblem on the chest: an upside-down crescent split by one slash ----
+    const accentMat = new THREE.MeshBasicMaterial({ color: ACCENT.clone().multiplyScalar(4), side: THREE.DoubleSide })
+    const emblem = new THREE.Group()
+    emblem.position.copy(chestPos).addScaledVector(fwd, 0.17).add(new THREE.Vector3(0, 0.06, 0))
+    const crescent = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.068, 20, 1, Math.PI * 0.12, Math.PI * 0.76), accentMat)
+    const slash = new THREE.Mesh(new THREE.PlaneGeometry(0.011, 0.14), accentMat)
+    emblem.add(crescent, slash)
+    this.root.add(emblem)
+    this.root.updateMatrixWorld(true)
+    this.bones.spine_03.attach(emblem)
+
+    // ---- blade wings from the upper back ----
+    const wingGeo = new THREE.ShapeGeometry(wingShape())
+    const edgeGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.05, 0), new THREE.Vector3(2.2, 0.32, 0), new THREE.Vector3(1.85, -0.22, 0)])
+    const wingMat = inkSuit({ base: vec3(0.012, 0.01, 0.026), hi: vec3(0.06, 0.07, 0.18), shine: 0.2, rim: 0.5, side: THREE.DoubleSide })
+    const edgeMat = new THREE.LineBasicMaterial({ color: ACCENT.clone().multiplyScalar(5) })
+    // a world-aligned mount on the spine: wing pivots rotate in model axes and follow the back
+    const mount = new THREE.Group()
+    mount.position.copy(chestPos).addScaledVector(fwd, -0.12).add(new THREE.Vector3(0, 0.12, 0))
+    this.root.add(mount)
+    this.root.updateMatrixWorld(true)
+    this.bones.spine_03.attach(mount)
+    this.wings = []
+    for (const s of [-1, 1]) {
+      const pivot = new THREE.Group()
+      pivot.position.x = s * 0.12
+      const wing = new THREE.Mesh(wingGeo, wingMat)
+      wing.castShadow = true
+      wing.add(new THREE.Line(edgeGeo, edgeMat))
+      pivot.add(wing)
+      pivot.scale.x = s
+      mount.add(pivot)
+      this.wings.push(pivot)
+    }
+
+    // ---- animation ----
+    this.mixer = new THREE.AnimationMixer(model)
+    this.actions = {}
+    for (const clip of hero.animations) {
+      // keep the body on the spot: our physics moves it, not the clip
+      clip.tracks = clip.tracks.filter((t) => !(t.name.startsWith('root.') && t.name.endsWith('.position')))
+      this.actions[clip.name] = this.mixer.clipAction(clip)
+    }
+    const once = ['Roll', 'Jump_Land', 'Jump_Start']
+    for (const n of once) {
+      const a = this.actions[n]
+      if (a) {
+        a.setLoop(THREE.LoopOnce, 1)
+        a.clampWhenFinished = true
+      }
+    }
+    this.current = null
+    this.play('Idle_Loop')
+
+    this.open = 0
+    this.spread = 0
+    this.pitch = 0
+    this.bankY = 0
+    this.rollZ = 0
+    this.reach = 0
+    // where the line leaves his hand (world space), for the grapple line
+    this.hand = new THREE.Vector3()
+    this.handOk = false
+    this._q = new THREE.Quaternion()
+  }
+
+  // Point one arm at a world position (a one-bone aim: elbow and wrist straightened to the bind pose).
+  reachFor(target, w) {
+    const B = this.bones
+    if (!B.upperarm_r || !B.upperarm_l) return
+    this.root.updateMatrixWorld(true)
+    const right = B.upperarm_r.getWorldPosition(_sa).distanceToSquared(target) < B.upperarm_l.getWorldPosition(_sb).distanceToSquared(target)
+    const up = right ? B.upperarm_r : B.upperarm_l
+    const lo = right ? B.lowerarm_r : B.lowerarm_l
+    const hand = right ? B.hand_r : B.hand_l
+    lo.quaternion.slerp(this.bind[lo.name], w)
+    hand.quaternion.slerp(this.bind[hand.name], w)
+    up.updateMatrixWorld(true)
+    const sh = up.getWorldPosition(_sa)
+    _cur.subVectors(hand.getWorldPosition(_sb), sh).normalize()
+    _want.subVectors(target, sh).normalize()
+    _qd.setFromUnitVectors(_cur, _want)
+    // world-space turn -> the bone's own space: P^-1 * qd * P
+    up.parent.getWorldQuaternion(_pq)
+    _qx.copy(_pq).invert().multiply(_qd).multiply(_pq)
+    _qt.copy(_qx).multiply(up.quaternion)
+    up.quaternion.slerp(_qt, w)
+    up.updateMatrixWorld(true)
+    hand.getWorldPosition(this.hand)
+    this.handOk = true
+  }
+
+  // Acrobatics: a flip, a corkscrew or a twist, played over whatever he's doing in the air.
+  startTrick(kind) {
+    if (this.trick) return false
+    this.trick = { kind, t: 0, dur: kind === 'corkscrew' ? 0.75 : kind === 'twist' ? 0.65 : 0.6 }
+    return true
+  }
+
+  play(name, fade = 0.18, speed = 1) {
+    const next = this.actions[name]
+    if (!next) return
+    next.timeScale = speed
+    if (this.current === name) return
+    const prev = this.actions[this.current]
+    next.reset().setEffectiveWeight(1).fadeIn(fade).play()
+    if (prev) prev.fadeOut(fade)
+    this.current = name
+  }
+
+  update(dt, p, pos) {
+    this.root.position.copy(pos)
+    this.root.rotation.y = p.heading
+
+    const h = Math.hypot(p.vel.x, p.vel.z)
+    let tPitch = 0
+    let tBank = 0
+    let tOpen = 0
+    let tSpread = 0
+    let tRoll = 0
+    switch (p.state) {
+      case 'glide':
+        this.play('Jump_Loop', 0.25)
+        tPitch = -Math.PI / 2 + p.glide.pitch + 0.25
+        tBank = -p.bank * 0.9
+        tOpen = p.diving ? 0.35 : 1
+        tSpread = p.diving ? 0.2 : 1
+        break
+      case 'grapple': {
+        this.play('Jump_Loop', 0.15)
+        tOpen = 0.08
+        tSpread = 0.3
+        // hang from the rope: the body leans toward the grip, forward and to the side
+        const a = p.grapple?.t?.aim
+        if (a) {
+          _rope.set(a.x - pos.x, a.y - pos.y - HIP, a.z - pos.z).applyAxisAngle(_yUp, -p.heading)
+          tPitch = -clamp(Math.atan2(-_rope.z, Math.max(0.5, _rope.y)), -1.0, 1.1)
+          tRoll = -clamp(Math.atan2(_rope.x, Math.max(0.5, _rope.y)), -0.85, 0.85)
+        } else tPitch = -0.45
+        break
+      }
+      case 'air': {
+        this.play(p.vel.y > 2 ? 'Jump_Start' : 'Jump_Loop', 0.2)
+        // falling fast: head first into a dive, arms out, the blades half open
+        const fall = clamp((-p.vel.y - 10) / 16, 0, 1)
+        tPitch = clamp(-p.vel.y * 0.01, -0.3, 0.2) * (1 - fall) - 1.25 * fall
+        tOpen = 0.05 + 0.25 * fall
+        tSpread = 0.55 * fall
+        break
+      }
+      default:
+        if (p.rollTime > 0) this.play('Roll', 0.08, 1.4)
+        else if (p.perched) this.play('Crouch_Idle_Loop', 0.25)
+        else if (h < 0.6) this.play('Idle_Loop', 0.25)
+        else if (h < 3.5) this.play('Walk_Loop', 0.2, h / 1.6)
+        else if (h < 9) this.play('Jog_Fwd_Loop', 0.2, h / 4.5)
+        else this.play('Sprint_Loop', 0.2, h / 8.5)
+    }
+
+    const k = damp(p.state === 'glide' ? 8 : 12, dt)
+    this.pitch += (tPitch - this.pitch) * k
+    this.bankY += (tBank - this.bankY) * k
+    this.rollZ += (tRoll - this.rollZ) * k
+    this.open += (tOpen - this.open) * damp(12, dt)
+    this.spread += (tSpread - this.spread) * damp(9, dt)
+    // a mid-air flip: one full forward somersault
+    const flip = p.flipTime > 0 ? -(1 - p.flipTime / 0.55) * Math.PI * 2 : 0
+    // an acrobatic trick on top of the pose: a whole turn about one axis, eased in and out
+    let tx = 0, ty = 0, tz = 0
+    if (this.trick && (p.state === 'ground' || p.state === 'grapple')) this.trick = null
+    if (this.trick) {
+      const tr = this.trick
+      tr.t += dt
+      const u = Math.min(1, tr.t / tr.dur), e = u * u * (3 - 2 * u), a = e * Math.PI * 2
+      if (tr.kind === 'frontflip') tx = -a
+      else if (tr.kind === 'backflip') tx = a
+      else if (tr.kind === 'corkscrew') tz = a
+      else ty = a
+      if (u >= 1) {
+        // landed clean in the air: the game pays for it (main.js)
+        this.trickDone = tr.kind
+        this.trick = null
+      }
+    }
+    this.body.rotation.set(this.pitch + flip + tx, this.bankY + ty, this.rollZ + tz)
+
+    this.mixer.update(dt)
+
+    // Glide pose on top of the clip: arms out along the wings, legs straight back.
+    if (this.spread > 0.01) {
+      for (const n of ['clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r']) {
+        const b = this.bones[n]
+        if (b) b.quaternion.slerp(this.bind[n], this.spread)
+      }
+    }
+
+    // With a line out, the arm nearest the grip straightens and reaches along it; the line leaves that hand.
+    const grip = p.grapple?.t?.aim
+    this.reach += ((grip ? 1 : 0) - this.reach) * damp(grip ? 18 : 8, dt)
+    this.handOk = false
+    if (grip && this.reach > 0.02) this.reachFor(grip, this.reach)
+
+    // Wings: folded down the back like a cloak -> spread wide.
+    const o = this.open
+    for (const w of this.wings) {
+      w.rotation.set(0.12 * (1 - o), 0, -1.45 * (1 - o) * w.scale.x)
+      // folded: short and narrow, lying against the back like a cape; open: full blade
+      w.children[0].scale.set(0.42 + 0.58 * o, 0.28 + 0.72 * o, 1)
+    }
+  }
+}

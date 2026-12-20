@@ -1,0 +1,341 @@
+import * as THREE from 'three/webgpu'
+import { Input } from './core/input.js'
+import { CameraRig } from './core/camera.js'
+import { buildCourse } from './world/course.js'
+import { inkScene } from './render/ink.js'
+import { Player, TUNE } from './move/player.js'
+import { Hud } from './hud.js'
+import { makeRenderer, makePipeline, QUALITY } from './render/pipeline.js'
+import { loadEnvironment, loadModels, loadHero, MODELS } from './render/textures.js'
+import { makeLoading } from './ui/loading.js'
+import { Sound } from './audio/sound.js'
+import { detectLayout, setLayout, onLayout } from './ui/keys.js'
+import { paintSurfaces } from './render/painter.js'
+import { Menu, loadSettings } from './ui/menu.js'
+
+const canvas = document.getElementById('game')
+// Loading, in stages with a share of the bar each (ui/loading.js). The menu only opens at the end.
+const loading = makeLoading()
+loading.stage('WAKING THE GRAPHICS CARD', 0, 0.03)
+
+const renderer = await makeRenderer(canvas)
+// The canvas always runs at the screen's native resolution (crisp HUD and edges);
+// only the 3D scene's internal resolution changes, and FSR 1 upscales it.
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+
+// Hand-painted surfaces, generated in code (no photo textures).
+// the city is inked in its shaders now; only props and the cathedral still use painted sheets
+loading.stage('PAINTING THE CITY', 0.03, 0.1)
+let painted = 0
+const surfaces = await paintSurfaces(() => loading.at(++painted / 3), ['castle', 'church', 'metal'])
+loading.stage('LOADING MODELS', 0.1, 0.42)
+let got = 0
+const toGet = 1 + MODELS.length + 2
+const gotOne = () => loading.at(++got / toGet)
+const [environment, models, hero] = await Promise.all([
+  loadEnvironment(renderer).then((e) => (gotOne(), e)),
+  loadModels(gotOne),
+  loadHero(gotOne),
+])
+loading.stage('BUILDING HOLLOW SPIRE', 0.42, 0.52)
+// let the bar draw before the (blocking) city build
+await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
+
+const scene = new THREE.Scene()
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 3000)
+await new Promise((r) => setTimeout(r, 0))
+const world = buildCourse(scene, surfaces, environment, models, hero)
+const input = new Input(canvas)
+const rig = new CameraRig(camera, world)
+const player = new Player(scene, world, hero)
+// redraw every lit surface in ink: one cheap banded light instead of physically based shading
+loading.stage('INKING THE STREETS', 0.52, 0.55)
+inkScene(scene)
+// nothing reads the environment map any more; left on, every unlit material picks up a pale sheen of it
+scene.environment = null
+const hud = new Hud()
+// Sound (all synthesized, audio/sound.js). Browsers only allow audio after a click or key press.
+const sound = new Sound()
+const wake = () => sound.start()
+addEventListener('pointerdown', wake)
+addEventListener('keydown', wake)
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM') hud.flash(sound.toggleMute() ? 'MUTED' : 'SOUND ON')
+})
+// menu ticks and clicks
+document.getElementById('menu').addEventListener('mouseover', (e) => {
+  if (e.target.closest?.('button') && !e.target.closest('button').contains(e.relatedTarget)) sound.uiTick()
+})
+document.getElementById('menu').addEventListener('click', (e) => {
+  if (e.target.closest?.('button')) sound.uiSelect()
+})
+addEventListener('keydown', (e) => {
+  if (!document.body.classList.contains('in-menu') || document.body.classList.contains('loading')) return
+  if (['ArrowUp', 'ArrowDown'].includes(e.code)) sound.uiTick()
+  else if (e.code === 'Enter') sound.uiSelect()
+})
+let stepIn = 0
+// tricks pay: a finished trick refills some boost and builds flow, more for one you didn't just do
+let lastTrick = null
+const TRICK_NAMES = { frontflip: 'FRONT FLIP', backflip: 'BACKFLIP', corkscrew: 'CORKSCREW', twist: 'TWIST' }
+function payTricks() {
+  const k = player.model.trickDone
+  if (!k) return
+  player.model.trickDone = null
+  const fresh = k !== lastTrick
+  lastTrick = k
+  player.boost = Math.min(2, player.boost + 0.35)
+  player.flow = Math.min(1, (player.flow ?? 0) + (fresh ? 0.1 : 0.04))
+  hud.flash(TRICK_NAMES[k] + (fresh ? ' +' : ''))
+  sound.tone({ dur: 0.25, type: 'triangle', f0: fresh ? 990 : 740, gain: 0.03 })
+}
+rig.yaw = world.spawnYaw
+
+// ---- settings ----
+const settings = loadSettings()
+const PRESETS = ['low', 'medium', 'high']
+let preset = QUALITY[settings.quality] ?? QUALITY.medium
+let post = makePipeline(renderer, scene, camera, preset)
+let sceneScale = preset.maxScale
+const fpsEl = document.getElementById('fps')
+// WebGPU in Chrome and Edge; browsers without it fall back to WebGL 2, which is slower here
+const BACKEND = renderer.backend?.isWebGPUBackend ? 'WEBGPU' : 'WEBGL 2'
+const qualityEl = document.getElementById('quality')
+
+function applySettings(s, changed) {
+  if (changed === 'quality' || !changed) {
+    const next = QUALITY[s.quality] ?? QUALITY.medium
+    if (next !== preset || !changed) {
+      if (changed) post.dispose()
+      preset = next
+      if (changed) post = makePipeline(renderer, scene, camera, preset)
+      sceneScale = preset.maxScale
+      world.lights.setCount(preset.lights)
+    }
+  }
+  world.setRain(s.rain === 'on')
+  sound.setRain(s.rain === 'on')
+  sound.setVolume(s.volume ?? 0.8)
+  post.setSlip(s.slip === 'on')
+  rig.invertY = s.invert === 'on'
+  setLayout(s.keys)
+  rig.sens = 0.0022 * s.sens
+  rig.distScale = s.cam ?? 1
+  // assist: wall push, arc straightening and street centring all scale with it; reduced motion
+  // turns off shake, roll, FOV kicks, the colour split and the speed lines
+  player.assist = s.assist ?? 1
+  rig.reduced = s.motion === 'on'
+  post.setLines(s.motion !== 'on')
+  if (s.motion === 'on') post.setSlip(false)
+  fpsEl.style.display = qualityEl.style.display = s.fps === 'on' ? '' : 'none'
+  qualityEl.textContent = `GRAPHICS ${preset.label} · G`
+}
+applySettings(settings)
+
+// ---- game states: menu (city flyover), playing, paused ----
+let state = 'menu'
+const lockMouse = () => canvas.requestPointerLock?.()
+const menu = new Menu({
+  settings,
+  onApply: applySettings,
+  onPlay: () => {
+    state = 'playing'
+    menu.hide()
+    rig.snap()
+    lockMouse()
+  },
+  onResume: () => {
+    state = 'playing'
+    menu.hide()
+    lockMouse()
+  },
+  onRestart: () => {
+    player.reset()
+    state = 'playing'
+    menu.hide()
+    lockMouse()
+  },
+  onQuit: () => {
+    state = 'menu'
+    player.reset()
+    menu.showMain()
+  },
+})
+// key labels follow the keyboard: the controls page and the in-game card redraw when it changes
+menu.fillControls()
+onLayout(() => menu.fillControls())
+detectLayout()
+document.addEventListener('pointerlockchange', () => {
+  // Esc releases the mouse: that's the pause button
+  if (document.pointerLockElement !== canvas && state === 'playing') {
+    state = 'paused'
+    menu.showPause()
+  }
+})
+// clicking the game while playing re-captures the mouse
+canvas.addEventListener('click', () => state === 'playing' && document.pointerLockElement !== canvas && lockMouse())
+
+addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyG' || e.repeat || state !== 'playing') return
+  menu.set('quality', PRESETS[(PRESETS.indexOf(settings.quality) + 1) % PRESETS.length])
+  hud.flash(`GRAPHICS ${preset.label}`)
+})
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false)
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+}
+addEventListener('resize', resize)
+resize()
+
+const STEP = 1 / 120
+const _fwd = new THREE.Vector3()
+const _look = new THREE.Vector3()
+let acc = 0
+let last = performance.now()
+
+// Dynamic resolution: hold ~60 fps by lowering the 3D scene's internal resolution (never the HUD).
+let fpsFrames = 0
+let fpsTime = 0
+function governResolution(dt) {
+  if (document.hidden) return
+  fpsFrames++
+  fpsTime += dt
+  if (fpsTime < 1) return
+  const fps = fpsFrames / fpsTime
+  fpsFrames = 0
+  fpsTime = 0
+  let next = sceneScale
+  if (fps < 40) next = Math.max(0.85, sceneScale - 0.05) // never below 85%: lower the preset instead
+  else if (fps > 57) next = Math.min(preset.maxScale, sceneScale + 0.03)
+  if (Math.abs(next - sceneScale) > 0.001) {
+    sceneScale = next
+    post.setScale(sceneScale)
+  }
+  fpsEl.textContent = `${fps.toFixed(0)} fps · 3D ${Math.round(sceneScale * 100)}% · ${BACKEND}`
+}
+
+function handleEvents() {
+  for (const e of player.events) {
+    sound.play(e.type, e.v)
+    // acrobatics: a perfect release always throws one, a good release now and then, a launch often
+    const TRICKS = ['frontflip', 'backflip', 'corkscrew', 'twist']
+    const pick = (list) => list[Math.floor(Math.random() * list.length)]
+    let trick = null
+    if (e.type === 'perfect') trick = pick(TRICKS)
+    else if (e.type === 'release' && (e.v || 0) > 0.3 && Math.random() < 0.45) trick = pick(['frontflip', 'corkscrew', 'twist'])
+    else if (e.type === 'launch' && Math.random() < 0.6) trick = 'backflip'
+    if (e.type === 'trickRequest') trick = pick(TRICKS.filter((k) => k !== lastTrick))
+    if (trick && player.model.startTrick(trick)) sound.play('flip')
+    switch (e.type) {
+      case 'catch': rig.kick(0.25); rig.punch(4); break
+      case 'release': rig.kick(0.35); rig.punch(3 + 5 * (e.v || 0)); break
+      case 'launch': rig.kick(0.4); break
+      case 'perfect': rig.kick(0.6); rig.punch(9); hud.flash('PERFECT'); break
+      case 'boost': rig.kick(0.5); rig.punch(6); break
+      case 'roll': rig.kick(0.5); break
+      case 'land': rig.kick(Math.min(0.5, e.v * 0.025)); break
+      case 'bonk': rig.kick(0.9); break
+      case 'bounce': rig.kick(Math.min(0.7, e.v * 0.03)); break
+      case 'flip': rig.kick(0.25); break
+      case 'reset': rig.yaw = world.spawnYaw; rig.pitch = -0.38; rig.snap(); break
+    }
+  }
+  player.events.length = 0
+}
+
+// The menu's backdrop: a slow cinematic orbit round the Spire and the cathedral.
+function flyover(time) {
+  const t = time * 0.035
+  camera.position.set(Math.sin(t) * 210, 120 + Math.sin(t * 0.6) * 25, Math.cos(t) * 210)
+  _look.set(20, 70, 30)
+  camera.up.set(0, 1, 0)
+  camera.lookAt(_look)
+  if (camera.fov !== 55) {
+    camera.fov = 55
+    camera.updateProjectionMatrix()
+  }
+}
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.1)
+  last = now
+  const time = now / 1000
+
+  if (state === 'playing') {
+    rig.look(input, dt)
+    if (!player.grapple) player.findTarget(camera.position, rig.forward(_fwd))
+    acc += dt
+    while (acc >= STEP) {
+      player.step(STEP, input, rig)
+      input.consumePressed()
+      acc -= STEP
+    }
+    handleEvents()
+  } else {
+    input.consumePressed()
+    acc = 0
+  }
+
+  player.render(dt, state === 'playing' ? acc / STEP : 1)
+  if (state === 'menu') flyover(time)
+  else rig.follow(dt, player, player.renderPos)
+  world.update(camera.position, time, player.vel, state === 'menu' ? camera.position : player.renderPos)
+  hud.update(dt, player, camera)
+  payTricks()
+  // footsteps at the pace of the stride; the wind and the city every frame
+  const ground = Math.hypot(player.vel.x, player.vel.z)
+  if (state === 'playing' && player.state === 'ground' && ground > 1.5 && !player.perched) {
+    stepIn -= (dt * ground) / (ground > 9 ? 2.4 : 1.5)
+    if (stepIn <= 0) {
+      stepIn = 1
+      sound.step(ground > 9 ? 1.2 : 0.8)
+    }
+  }
+  sound.update(dt, player.vel.length(), player.pos.y, state !== 'playing')
+  input.endFrame()
+
+  // the sun-and-moon shadow map redraws every other frame: half the cost, barely visible
+  post.update(state === 'playing' ? player.vel.length() : 0)
+  post.render()
+  governResolution(dt)
+}
+// Build the shaders before the first frame, without blocking the page (the old freeze on load).
+// Shaders are built in 16 batches: everything drawable is split into runs, and each pass shows only
+// one run to the compiler. Few enough pauses to be quick, short enough that the page never freezes.
+{
+  const leaves = []
+  scene.traverse((o) => {
+    if (o.isMesh || o.isLine || o.isPoints || o.isSprite) leaves.push(o)
+  })
+  const was = leaves.map((o) => o.visible)
+  const BATCHES = 16
+  loading.stage('PREPARING SHADERS', 0.55, 0.86)
+  for (let k = 0; k < BATCHES; k++) {
+    const lo = Math.floor((k * leaves.length) / BATCHES), hi = Math.floor(((k + 1) * leaves.length) / BATCHES)
+    leaves.forEach((o, i) => (o.visible = was[i] && i >= lo && i < hi))
+    try {
+      await renderer.compileAsync(scene, camera)
+    } catch (e) {
+      console.warn('compileAsync', e)
+    }
+    loading.at((k + 1) / BATCHES, `PREPARING SHADERS · ${k + 1} / ${BATCHES}`)
+    await new Promise((r) => setTimeout(r, 0))
+  }
+  leaves.forEach((o, i) => (o.visible = was[i]))
+}
+// Draw a few frames behind the title screen (the post-processing builds on its first frame), and
+// only then open the menu: PLAY can never start on a black screen.
+loading.stage('DRAWING THE FIRST FRAME', 0.86, 0.995)
+let drawn = 0
+renderer.setAnimationLoop((now) => {
+  frame(now)
+  drawn++
+})
+while (drawn < 4) await new Promise((r) => setTimeout(r, 30))
+await loading.finish()
+menu.ready()
+
+// Handy in the browser console while tuning: __wraith.TUNE.pullMax = 45
+window.__wraith = { player, rig, world, TUNE, input, renderer, scene, sound, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }
