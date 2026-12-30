@@ -195,10 +195,4 @@ export class Race {
     this.gates.update(dt, calm)
     if (this.active) this.ghost.update(dt, this.time)
   }
-
-  // for building every shader while loading
-  showAll(on) {
-    this.gates.showAll(on)
-    this.ghost.show(on)
-  }
 }

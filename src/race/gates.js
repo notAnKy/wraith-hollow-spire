@@ -65,12 +65,6 @@ export class Gates {
     this.clock = 0
   }
 
-  // everything drawn at once, so its shaders are built while loading
-  showAll(on) {
-    this.group.visible = on
-    this.now.g.visible = this.next.g.visible = this.burst.visible = on
-  }
-
   // gates: [{ pos, quat }], i: the one to fly through now
   set(gates, i) {
     this.group.visible = true

@@ -8,7 +8,7 @@ import { Hud } from './hud.js'
 import { Fx } from './render/fx.js'
 import { letStillThingsBe } from './render/still.js'
 import { makeRenderer, makePipeline, QUALITY } from './render/pipeline.js'
-import { loadEnvironment, loadModels, loadHero, MODELS } from './render/textures.js'
+import { loadAssets } from './render/assets.js'
 import { makeLoading } from './ui/loading.js'
 import { Sound } from './audio/sound.js'
 import { detectLayout, setLayout, onLayout } from './ui/keys.js'
@@ -22,6 +22,9 @@ import { ROUTES } from './race/routes.js'
 const canvas = document.getElementById('game')
 // Loading, in stages with a share of the bar each (ui/loading.js). The menu only opens at the end.
 const loading = makeLoading()
+// the download starts at once and runs beside the first stages
+const downloading = loadAssets(loading.download)
+downloading.catch(() => {}) // a failure is thrown where it is awaited
 loading.stage('WAKING THE GRAPHICS CARD', 0, 0.03)
 
 const renderer = await makeRenderer(canvas)
@@ -32,26 +35,20 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
 
 // Hand-painted surfaces, generated in code (no photo textures).
 // the city is inked in its shaders now; only props and the cathedral still use painted sheets
-loading.stage('PAINTING THE CITY', 0.03, 0.1)
+loading.stage('PAINTING THE CITY', 0.03, 0.06)
 let painted = 0
 const surfaces = await paintSurfaces(() => loading.at(++painted / 3), ['castle', 'church', 'metal'])
-loading.stage('LOADING MODELS', 0.1, 0.42)
-let got = 0
-const toGet = 1 + MODELS.length + 2
-const gotOne = () => loading.at(++got / toGet)
-const [environment, models, hero] = await Promise.all([
-  loadEnvironment(renderer).then((e) => (gotOne(), e)),
-  loadModels(gotOne),
-  loadHero(gotOne),
-])
-loading.stage('BUILDING HOLLOW SPIRE', 0.42, 0.52)
+loading.stage('DOWNLOADING THE CITY', 0.06, 0.55)
+const { models, hero } = await downloading
+loading.downloaded()
+loading.stage('BUILDING HOLLOW SPIRE', 0.55, 0.62)
 // let the bar draw before the (blocking) city build
 await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
 
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 3000)
 await new Promise((r) => setTimeout(r, 0))
-const world = buildCourse(scene, surfaces, environment, models, hero)
+const world = buildCourse(scene, surfaces, models, hero)
 const input = new Input(canvas)
 const rig = new CameraRig(camera, world)
 const player = new Player(scene, world, hero)
@@ -89,10 +86,8 @@ const race = new Race(scene, world, hero, player, combo, {
 })
 const hands = [new THREE.Vector3(), new THREE.Vector3()]
 // redraw every lit surface in ink: one cheap banded light instead of physically based shading
-loading.stage('INKING THE STREETS', 0.52, 0.55)
+loading.stage('INKING THE STREETS', 0.62, 0.65)
 inkScene(scene)
-// nothing reads the environment map any more; left on, every unlit material picks up a pale sheen of it
-scene.environment = null
 const hud = new Hud()
 // Sound (all synthesized, audio/sound.js). Browsers only allow audio after a click or key press.
 const sound = new Sound()
@@ -426,7 +421,7 @@ function frame(now) {
     if (o.count === 0) o.count = 1
   }
   const BATCHES = 16
-  loading.stage('PREPARING SHADERS', 0.55, 0.9)
+  loading.stage('PREPARING SHADERS', 0.65, 0.94)
   for (let k = 0; k < BATCHES; k++) {
     const lo = Math.floor((k * leaves.length) / BATCHES), hi = Math.floor(((k + 1) * leaves.length) / BATCHES)
     leaves.forEach((o, i) => (o.visible = i >= lo && i < hi))
@@ -437,7 +432,7 @@ function frame(now) {
     } catch (e) {
       console.warn('preparing shaders', e)
     }
-    loading.at((k + 1) / BATCHES, `PREPARING SHADERS · ${k + 1} / ${BATCHES}`)
+    loading.at((k + 1) / BATCHES)
     await new Promise((r) => setTimeout(r, 0))
   }
   leaves.forEach((o, i) => {
@@ -448,7 +443,7 @@ function frame(now) {
 }
 // Draw a few frames behind the title screen (the post-processing builds on its first frame), and
 // only then open the menu: PLAY can never start on a black screen.
-loading.stage('DRAWING THE FIRST FRAME', 0.9, 0.995)
+loading.stage('DRAWING THE FIRST FRAME', 0.94, 0.995)
 let drawn = 0
 renderer.setAnimationLoop((now) => {
   frame(now)

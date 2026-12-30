@@ -50,7 +50,7 @@ const TINTS = {
 
 // Hollow Spire, first pass: the Spire in the middle, a grid of towers that get lower toward
 // the edge, gothic stone towers among glass ones, pillars at crossings, perch posts and a bridge.
-export function buildCourse(scene, surfaces, environment, models, hero) {
+export function buildCourse(scene, surfaces, models, hero) {
   const R = mulberry32(1337)
   const boxes = []
 
@@ -359,9 +359,7 @@ export function buildCourse(scene, surfaces, environment, models, hero) {
     scene.add(still(mesh))
   }
 
-  // Light: a cold moon with shadows, a faint violet sky fill, and the night HDRI for soft light and reflections.
-  scene.environment = environment
-  scene.environmentIntensity = 0.3
+  // Light: a cold moon with shadows and a faint violet sky fill.
   scene.fogNode = makeFog()
   // blue-hour light: cool sky fill from above, a warm afterglow raking low across the city
   // neon night: a purple sky fill, a hot magenta key light as if the whole city glowed that colour

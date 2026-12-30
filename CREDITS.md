@@ -6,7 +6,7 @@ All third-party assets are from [Poly Haven](https://polyhaven.com/license), rel
 church_bricks_02, castle_brick_07, brick_wall_10, brushed_concrete, chipped_concrete, asphalt_02, cobblestone_02, brick_pavement, box_profile_metal_sheet
 
 ## Sky
-modern_buildings_night (HDRI, 2K)
+modern_buildings_night (HDRI, 2K), no longer loaded by the game
 
 ## Models (1K)
 fire_hydrant, metal_trash_can, exterior_aircon_unit, street_lamp_02, gothic_statue, modular_industrial_pipes_01, security_light

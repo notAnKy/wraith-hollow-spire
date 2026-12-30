@@ -9,6 +9,8 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/src/assets/city.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/src/assets/hero.glb" as="fetch" crossorigin />
     <link rel="manifest" href="/site.webmanifest" />
     <!-- the card shown when the link is shared (Discord, WhatsApp, X...) -->
     <meta property="og:type" content="website" />
@@ -30,7 +32,9 @@
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; height: 100%; overflow: hidden; background: #120a24; }
-      canvas#game { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+      canvas#game { display: block; width: 100vw; height: 100vh; cursor: crosshair; transition: opacity 0.6s; }
+      /* everything is drawn once while loading: keep that out of sight */
+      body.loading canvas#game { opacity: 0; }
       .hud { position: fixed; inset: 0; pointer-events: none; font-family: var(--font); color: var(--paper); }
 
       #crosshair {
@@ -140,6 +144,7 @@
       @keyframes crawl { to { background-position: 34px 0; } }
       #loadtext { display: flex; justify-content: space-between; margin: 14px 2px 0; font-size: 14px; font-weight: 700; letter-spacing: 0.22em; color: var(--paper); }
       #loadpct { font-family: Impact, 'Bahnschrift', sans-serif; font-size: 22px; letter-spacing: 0.04em; color: var(--red); margin-top: -6px; }
+      #loadleft { height: 1.3em; margin: 4px 2px 0; font-size: 13px; font-weight: 700; letter-spacing: 0.18em; color: var(--paper); opacity: 0.7; }
       #loading.done { opacity: 0; transform: translateY(-8px) rotate(-1deg); pointer-events: none; position: absolute; }
       #loadtext.done { display: flex; }
       /* when the menu opens, its buttons drop in one after another */
@@ -259,6 +264,7 @@
         <div id="loading">
           <div id="loadtrack"><div id="loadbar"></div></div>
           <p id="loadtext"><span id="loadlabel">WAKING UP</span><span id="loadpct">0%</span></p>
+          <p id="loadleft"></p>
         </div>
         <nav class="list" id="mainList" hidden>
           <button data-act="play">PLAY</button>
