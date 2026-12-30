@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { HALF } from '../world/extent.js'
 import { attribute, texture, uv, step, fract, sin, floor, time, dot, vec3, float, smoothstep } from 'three/tsl'
+import { flatAttribute } from './flat.js'
 
 // Invented names only.
 const WORDS = [
@@ -169,7 +170,7 @@ export function buildSigns(boxes, R) {
   // Emissive neon on a dark panel. Physically lit, so the panels catch the moon and show up in reflections.
   const mat = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })
   const rect = attribute('uvRect', 'vec4')
-  const par = attribute('params', 'vec2')
+  const par = flatAttribute('params', 'vec2')
   const t = texture(atlas, rect.xy.add(uv().mul(rect.zw))).rgb
   const s = par.y
   // most signs hum steadily; a few buzz and drop out

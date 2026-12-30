@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu'
 import {
-  attribute, positionLocal, normalGeometry, texture, normalMap, vec2, vec3, float, select, abs, floor, fract,
+  positionLocal, normalGeometry, texture, normalMap, vec2, vec3, float, select, abs, floor, fract,
   step, smoothstep, max, min, mix, sin, dot, pow, clamp, time, mx_noise_float, fwidth, exp, mod, length, cameraPosition, normalize, reflect,
 } from 'three/tsl'
+import { flatAttribute } from './flat.js'
 
 // Pseudo-random 0..1 from a vec2.
 const h21 = (p) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453))
@@ -65,10 +66,11 @@ export function buildingMaterial(key) {
   const m = new THREE.MeshStandardNodeMaterial()
   const wp = positionLocal
   const n = normalGeometry
-  const bmin = attribute('bmin', 'vec3')
-  const bmax = attribute('bmax', 'vec3')
-  const tint = attribute('tint', 'vec3')
-  const seed = attribute('bmeta', 'vec2').x
+  const bmin = flatAttribute('bmin', 'vec3')
+  const bmax = flatAttribute('bmax', 'vec3')
+  const tint = flatAttribute('tint', 'vec3')
+  const meta = flatAttribute('bmeta', 'vec2')
+  const seed = meta.x
 
   const side = step(abs(n.y), 0.5)
   const roof = step(0.5, n.y)
@@ -76,7 +78,7 @@ export function buildingMaterial(key) {
   const u = mix(wp.x.sub(bmin.x), wp.z.sub(bmin.z), xFace)
   const faceW = mix(bmax.x.sub(bmin.x), bmax.z.sub(bmin.z), xFace)
   const fromTop = bmax.y.sub(wp.y)
-  const faceId = n.x.add(n.z.mul(3.0)).add(5.0)
+  const faceId = floor(n.x.add(n.z.mul(3.0)).add(5.5)) // a whole number: it feeds the hashes
   const tall = step(10.0, bmax.y.sub(bmin.y))
 
   // ---- the painted wall ----
@@ -86,8 +88,8 @@ export function buildingMaterial(key) {
   const blot = sin(wp.x.mul(0.19).add(wp.y.mul(0.11)).add(seed.mul(9.0))).mul(sin(wp.z.mul(0.16).sub(wp.y.mul(0.08)).add(seed))).mul(0.07).add(1.0)
   const wall0 = pal.mul(grad).mul(blot)
   // ---- this building's facade recipe (world/facade.js) ----
-  const fac = attribute('bfac', 'vec4')
-  const fvar = attribute('bvar', 'vec4')
+  const fac = flatAttribute('bfac', 'vec4')
+  const fvar = flatAttribute('bvar', 'vec4')
   const colW = fac.x, floorH = fac.y, MX = fac.z, MY = fac.w
   const variant = fvar.x
   const isV = (v) => step(abs(variant.sub(v)), 0.5)
@@ -215,7 +217,7 @@ export function buildingMaterial(key) {
   const neon = acc.mul(strip.mul(flick).mul(5.0).add(edge.mul(3.5)))
 
   // ---- street level: flat glowing shopfronts ----
-  const shopZone = step(bmin.y, 1.0).mul(step(wp.y, 4.4)).mul(side).mul(step(attribute('bmeta', 'vec2').y, 9.5))
+  const shopZone = step(bmin.y, 1.0).mul(step(wp.y, 4.4)).mul(side).mul(step(meta.y, 9.5))
   const bays = max(1.0, floor(faceW.div(4.2)))
   const sw = faceW.div(bays)
   const bu = fract(u.div(sw))
@@ -317,16 +319,16 @@ export function streetMaterial() {
   let col = mix(base, lin([0.7, 0.64, 0.66]), kerb)
   col = mix(col, vec3(0.8, 0.76, 0.7), paint.mul(0.85))
   // manhole covers down the lanes: an inked rim and a cross-hatched lid, every 26 m, not every lane
-  const manhole = (d, along) => {
+  const manhole = (d, along, street) => {
     const mz = mod(along, 26.0).sub(13.0)
     const r = length(vec2(d.sub(3.3), mz))
-    const on = step(0.5, fract(sin(floor(along.div(26.0)).mul(12.9898).add(d.mul(0.01))).mul(43758.5)))
+    const on = step(0.5, fract(sin(floor(along.div(26.0)).mul(12.9898).add(street.mul(78.233))).mul(43758.5)))
     const lid = step(r, 0.46).mul(on)
     const rim = smoothstep(0.36, 0.4, r).mul(step(r, 0.46)).mul(on)
     const hatch = max(inkLines(along.mul(5.0)), inkLines(d.mul(5.0))).mul(step(r, 0.36)).mul(on)
     return { lid, ink: max(rim, hatch.mul(0.6)) }
   }
-  const mhZ = manhole(dx, wp.z), mhX = manhole(dz, wp.x)
+  const mhZ = manhole(dx, wp.z, floor(wp.x.div(44))), mhX = manhole(dz, wp.x, floor(wp.z.div(44)).add(0.5))
   const inLaneZ = step(dx, 7.0).mul(step(13.5, dz)).mul(inCity), inLaneX = step(dz, 7.0).mul(step(13.5, dx)).mul(inCity)
   const lid = max(mhZ.lid.mul(inLaneZ), mhX.lid.mul(inLaneX))
   const mhInk = max(mhZ.ink.mul(inLaneZ), mhX.ink.mul(inLaneX))
@@ -401,7 +403,7 @@ export function postMaterial(tex, glowing) {
   m.roughnessNode = texture(tex.castle.rough, tuv).r
   m.normalNode = normalMap(texture(tex.castle.nor, tuv))
   if (glowing) {
-    const bmax = attribute('bmax', 'vec3')
+    const bmax = flatAttribute('bmax', 'vec3')
     m.emissiveNode = vec3(1.0, 0.15, 0.55).mul(smoothstep(0.35, 0.0, bmax.y.sub(wp.y))).mul(4.0)
   }
   return m
@@ -411,8 +413,8 @@ export function postMaterial(tex, glowing) {
 export function parkMaterial() {
   const m = new THREE.MeshStandardNodeMaterial()
   const wp = positionLocal
-  const bmin = attribute('bmin', 'vec3')
-  const bmax = attribute('bmax', 'vec3')
+  const bmin = flatAttribute('bmin', 'vec3')
+  const bmax = flatAttribute('bmax', 'vec3')
   const c = bmin.add(bmax).mul(0.5)
   const half = bmax.x.sub(bmin.x).mul(0.5)
   const lx = abs(wp.x.sub(c.x)), lz = abs(wp.z.sub(c.z))
