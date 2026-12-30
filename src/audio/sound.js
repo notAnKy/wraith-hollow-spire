@@ -296,6 +296,25 @@ export class Sound {
       case 'flip':
         this.noise({ dur: 0.3, type: 'lowpass', f0: 400, f1: 1300, gain: 0.08, attack: 0.06, brown: true })
         break
+      case 'count': // a knuckle on wood
+        this.thump({ f0: 190, f1: 120, dur: 0.12, gain: 0.3 })
+        this.noise({ dur: 0.03, type: 'bandpass', f0: 1500, f1: 900, q: 1.4, gain: 0.05 })
+        break
+      case 'go':
+        this.thump({ f0: 110, f1: 42, dur: 0.4, gain: 0.5 })
+        this.noise({ dur: 0.45, type: 'lowpass', f0: 400, f1: 1800, gain: 0.12, attack: 0.03, brown: true })
+        break
+      case 'gate': { // air through the ring and one soft bell, climbing a scale along the race
+        const f = 392 * 2 ** ([0, 2, 4, 7, 9, 12][Math.round(v * 5)] / 12)
+        this.noise({ dur: 0.3, type: 'lowpass', f0: 500, f1: 1600, gain: 0.07, attack: 0.03, brown: true })
+        this.tone({ dur: 0.7, f0: f, gain: 0.035, attack: 0.006 })
+        this.tone({ dur: 0.4, f0: f * 2, gain: 0.012, attack: 0.006 })
+        break
+      }
+      case 'finish':
+        this.thump({ f0: 90, f1: 34, dur: 0.5, gain: 0.55 })
+        ;[392, 494, 587, 784].forEach((f, i) => this.tone({ dur: 1.1, f0: f, gain: 0.03, attack: 0.01, delay: i * 0.07 }))
+        break
       case 'splash':
         this.thump({ f0: 70, f1: 35, dur: 0.3, gain: 0.3 })
         this.noise({ dur: 0.6, type: 'lowpass', f0: 2400, f1: 300, gain: 0.18, attack: 0.01 })

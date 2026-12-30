@@ -152,6 +152,78 @@
       .list:not([hidden]) button:nth-child(3) { animation-delay: 0.1s; }
       .list:not([hidden]) button:nth-child(4) { animation-delay: 0.15s; }
       .list:not([hidden]) button:nth-child(5) { animation-delay: 0.2s; }
+      .list:not([hidden]) button:nth-child(n + 6) { animation-delay: 0.25s; }
+      .list button[hidden] { display: none; }
+      /* ---------- races ---------- */
+      :root { --gold: #ffb52e; --silver: #cfd6ea; --bronze: #d9743a; --good: #4ff0c8; }
+      #race { position: absolute; left: 50%; top: 22px; transform: translateX(-50%) rotate(-1deg); display: none; flex-direction: column; align-items: center; gap: 7px; }
+      #race.on { display: flex; }
+      #raceTime { font-family: Impact, 'Haettenschweiler', 'Bahnschrift', sans-serif; font-size: 46px; line-height: 0.9; color: var(--paper); -webkit-text-stroke: 1.5px var(--ink);
+        text-shadow: 3px 3px 0 var(--red), 5px 5px 0 var(--ink); font-variant-numeric: tabular-nums; transform: skewX(-8deg); min-width: 150px; text-align: center; }
+      #raceTags { display: flex; gap: 8px; }
+      #raceTags span { font-family: Impact, 'Bahnschrift', sans-serif; font-size: 13px; letter-spacing: 0.1em; padding: 2px 8px 1px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); font-variant-numeric: tabular-nums; }
+      #raceGoal.gold { background: var(--gold); color: var(--ink); }
+      #raceGoal.silver { background: var(--silver); color: var(--ink); }
+      #raceGoal.bronze { background: var(--bronze); color: var(--ink); }
+      #raceSplit { height: 26px; font-family: Impact, 'Bahnschrift', sans-serif; font-size: 24px; letter-spacing: 0.04em; opacity: 0; text-shadow: 2px 2px 0 var(--ink); font-variant-numeric: tabular-nums; }
+      #raceSplit.good { color: var(--good); }
+      #raceSplit.bad { color: #ff7a6b; }
+      #raceSplit.on { animation: split 1.5s ease-out; }
+      @keyframes split { 0% { opacity: 1; transform: scale(1.5); } 12% { transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
+      #raceBig { position: absolute; left: 50%; top: 27%; font-family: Impact, 'Haettenschweiler', 'Bahnschrift', sans-serif; font-size: 130px; line-height: 1; color: var(--paper); opacity: 0;
+        -webkit-text-stroke: 3px var(--ink); text-shadow: 7px 6px 0 var(--red), 11px 10px 0 var(--ink); transform: translate(-50%, -50%); white-space: nowrap; }
+      #raceBig.on { animation: shout 0.6s ease-out; }
+      @keyframes shout { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.7) rotate(-7deg); } 22% { transform: translate(-50%, -50%) rotate(-4deg); } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.92) rotate(-4deg); } }
+      #gateArrow { position: absolute; display: none; width: 0; height: 0; }
+      #gateArrow i { position: absolute; left: -11px; top: -34px; width: 22px; height: 16px; background: var(--red); clip-path: polygon(0 0, 50% 45%, 100% 0, 50% 100%); }
+      #gateArrow.off i { left: -17px; top: -17px; width: 34px; height: 34px; clip-path: polygon(50% 0, 100% 100%, 50% 68%, 0 100%); transform: rotate(var(--turn, 0rad)); }
+      #gateDist { position: absolute; top: -56px; left: -40px; width: 80px; text-align: center; font-weight: 700; font-size: 12px; letter-spacing: 0.12em; text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink); font-variant-numeric: tabular-nums; }
+      #gateArrow.off #gateDist { top: 22px; }
+      /* the style meter: a multiplier, a bar that burns down, the last few moves */
+      #style { position: absolute; right: 34px; top: 30%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; opacity: 0; transition: opacity 0.35s; transform: rotate(2deg); }
+      #style.on { opacity: 1; }
+      #styleMult { font-family: Impact, 'Haettenschweiler', 'Bahnschrift', sans-serif; font-size: 50px; line-height: 0.85; -webkit-text-stroke: 2px var(--ink); text-shadow: 3px 3px 0 var(--red), 5px 5px 0 var(--ink); transform-origin: right; }
+      #style[data-m='3'] #styleMult, #style[data-m='4'] #styleMult { color: var(--gold); }
+      #style[data-m='5'] #styleMult { color: var(--gold); font-size: 62px; }
+      #styleMult.up { animation: up 0.3s ease-out; }
+      @keyframes up { from { transform: scale(1.7) rotate(8deg); } }
+      #styleTrack { width: 92px; height: 8px; background: rgba(239, 228, 210, 0.16); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: skewX(-20deg); overflow: hidden; }
+      #styleBar { height: 100%; background: var(--red); transform-origin: left; }
+      #styleMoves { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-height: 60px; }
+      #styleMoves div { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-shadow: 1px 1px 0 var(--ink); animation: move 1.5s ease-out forwards; }
+      #styleMoves b { font-family: Impact, 'Bahnschrift', sans-serif; font-weight: 400; font-size: 14px; }
+      @keyframes move { 0% { opacity: 0; transform: translateX(16px); } 10% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; } }
+      /* the race list and the result, on the same printed paper as the other panels */
+      .cards { display: grid; gap: 12px; }
+      .card { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 3px 14px; align-items: center; padding: 11px 15px 10px; background: var(--paper);
+        border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); transition: transform 0.12s, background 0.12s; }
+      .card.on, .card:hover { background: var(--ink); color: var(--paper); transform: translateX(-6px); }
+      .card h4 { margin: 0; font-family: Impact, 'Bahnschrift', sans-serif; font-weight: 400; font-size: 25px; letter-spacing: 0.05em; }
+      .card p { margin: 0; font-size: 14px; font-weight: 600; }
+      .card .best { font-family: Impact, 'Bahnschrift', sans-serif; font-size: 23px; text-align: right; font-variant-numeric: tabular-nums; }
+      .card .goals { grid-column: 1 / -1; display: flex; gap: 14px; margin-top: 4px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+      .goals span { display: flex; align-items: center; gap: 6px; opacity: 0.6; }
+      .goals span.won { opacity: 1; }
+      .goals i, .medal { border: 2px solid var(--ink); border-radius: 50%; background: transparent; }
+      .goals i { width: 13px; height: 13px; }
+      .card.on .goals i, .card:hover .goals i { border-color: var(--paper); }
+      .goals .won.gold i, .medal.gold { background: var(--gold); }
+      .goals .won.silver i, .medal.silver { background: var(--silver); }
+      .goals .won.bronze i, .medal.bronze { background: var(--bronze); }
+      .result { display: grid; grid-template-columns: auto 1fr; gap: 4px 24px; align-items: center; }
+      .medal { width: 112px; height: 112px; border-width: 4px; box-shadow: 6px 6px 0 var(--ink); display: grid; place-items: center; font-family: Impact, 'Bahnschrift', sans-serif; font-size: 22px; letter-spacing: 0.05em; transform: rotate(-9deg); animation: stamp 0.35s 0.15s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+      .medal.none { border-style: dashed; box-shadow: none; font-size: 16px; text-align: center; opacity: 0.6; }
+      @keyframes stamp { from { opacity: 0; transform: scale(2.4) rotate(14deg); } }
+      .result .big { font-family: Impact, 'Bahnschrift', sans-serif; font-size: 66px; line-height: 1; font-variant-numeric: tabular-nums; transform: skewX(-6deg); }
+      .result .note { font-size: 17px; font-weight: 700; }
+      .result .note.record { color: #c5122a; }
+      .result .rows { grid-column: 1 / -1; margin-top: 16px; }
+      @media (max-height: 860px) {
+        .logo { font-size: clamp(64px, 13vh, 112px); }
+        .tag { margin: 18px 0 min(26px, 3vh) 8px; }
+        .list { gap: min(11px, 1.4vh); }
+        .list button { font-size: min(27px, 3.5vh); padding: min(8px, 0.9vh) 24px min(7px, 0.8vh); }
+      }
       @keyframes drop { from { opacity: 0; transform: translate(-30px, -6px) rotate(-4deg); } }
     </style>
   </head>
@@ -162,6 +234,18 @@
       <div id="crosshair"></div>
       <div id="marker"></div>
       <div id="flash"></div>
+      <div id="race">
+        <div id="raceTime">0:00.00</div>
+        <div id="raceTags"><span id="raceGates"></span><span id="raceGoal"></span></div>
+        <div id="raceSplit"></div>
+      </div>
+      <div id="raceBig"></div>
+      <div id="gateArrow"><i></i><span id="gateDist"></span></div>
+      <div id="style">
+        <div id="styleMult"></div>
+        <div id="styleTrack"><div id="styleBar"></div></div>
+        <div id="styleMoves"></div>
+      </div>
       <div id="fps"></div>
       <div id="quality"></div>
       <div id="help"></div>
@@ -183,18 +267,36 @@
         </div>
         <nav class="list" id="mainList" hidden>
           <button data-act="play">PLAY</button>
+          <button data-act="races">RACES</button>
           <button data-act="settings">SETTINGS</button>
           <button data-act="controls">CONTROLS</button>
           <button data-act="credits">CREDITS</button>
         </nav>
         <nav class="list" id="pauseList" hidden>
           <button data-act="resume">RESUME</button>
+          <button data-act="retry" id="pauseRetry">RESTART RACE</button>
+          <button data-act="races">RACES</button>
           <button data-act="settings">SETTINGS</button>
           <button data-act="controls">CONTROLS</button>
           <button data-act="restart">BACK TO THE SPIRE</button>
           <button data-act="quit">QUIT TO MENU</button>
         </nav>
+        <nav class="list" id="resultList" hidden>
+          <button data-act="retry">RACE AGAIN</button>
+          <button data-act="next">NEXT RACE</button>
+          <button data-act="races">RACES</button>
+          <button data-act="free">FREE ROAM</button>
+          <button data-act="quit">QUIT TO MENU</button>
+        </nav>
       </div>
+      <section class="panel" id="panel-races" hidden>
+        <h3>RACES</h3>
+        <div class="cards" id="raceCards"></div>
+      </section>
+      <section class="panel" id="panel-result" hidden>
+        <h3 id="resultName"></h3>
+        <div class="result" id="result"></div>
+      </section>
       <section class="panel" id="panel-settings" hidden>
         <h3>SETTINGS</h3>
         <div class="row"><span>GRAPHICS</span><span class="chips" data-set="quality"><button data-v="low">LOW</button><button data-v="medium">MEDIUM</button><button data-v="high">HIGH</button></span></div>

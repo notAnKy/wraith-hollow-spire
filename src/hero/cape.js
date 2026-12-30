@@ -101,11 +101,13 @@ export class Cape {
     for (const o of this.balls) o.p.setFromMatrixPosition(o.b.matrixWorld).sub(root)
     if (this.fresh) {
       this.fresh = false
+      // hung straight down, leaning away from his back so it can't settle in front of him
+      const m = this.anchor.matrixWorld.elements, bl = Math.hypot(m[8], m[10]) || 1, bx = m[8] / bl, bz = m[10] / bl
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
         const i = (r * COLS + c) * 3, p = this.pin[c]
-        this.x[i] = this.old[i] = p.x
+        this.x[i] = this.old[i] = p.x + bx * (0.05 + r * 0.03)
         this.x[i + 1] = this.old[i + 1] = p.y - (r / (ROWS - 1)) * HEM[c]
-        this.x[i + 2] = this.old[i + 2] = p.z + r * 0.01
+        this.x[i + 2] = this.old[i + 2] = p.z + bz * (0.05 + r * 0.03)
         this.pinOld[c].copy(p)
       }
       this.lastVel.copy(vel)

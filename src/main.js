@@ -14,6 +14,10 @@ import { Sound } from './audio/sound.js'
 import { detectLayout, setLayout, onLayout } from './ui/keys.js'
 import { paintSurfaces } from './render/painter.js'
 import { Menu, loadSettings } from './ui/menu.js'
+import { RaceHud } from './ui/racehud.js'
+import { Race } from './race/race.js'
+import { Combo } from './race/combo.js'
+import { ROUTES } from './race/routes.js'
 
 const canvas = document.getElementById('game')
 // Loading, in stages with a share of the bar each (ui/loading.js). The menu only opens at the end.
@@ -52,6 +56,37 @@ const input = new Input(canvas)
 const rig = new CameraRig(camera, world)
 const player = new Player(scene, world, hero)
 const fx = new Fx(scene)
+// races (src/race): gates, clock and ghost; and the style meter, which runs everywhere
+const raceHud = new RaceHud()
+const combo = new Combo(world)
+combo.onMove = (label, points, mult) => raceHud.move(label, points, mult)
+let slow = 1 // time runs slow for a moment at the finish
+let ending = 0
+let result = null
+const race = new Race(scene, world, hero, player, combo, {
+  count: (n) => {
+    raceHud.shout(n)
+    sound.play('count')
+  },
+  go: () => {
+    raceHud.shout('GO')
+    sound.play('go')
+  },
+  gate: (i, n, delta, how) => {
+    raceHud.gate(delta, how)
+    if (how === 'miss') return sound.play('noboost')
+    rig.punch(how === 'bullseye' ? 8 : 5)
+    sound.play('gate', i / Math.max(1, n - 1))
+  },
+  finish: (r) => {
+    result = r
+    slow = 0.25
+    ending = 1.3
+    raceHud.shout('FINISH')
+    sound.play('finish')
+    menu.fillRaces((x) => race.bestOf(x))
+  },
+})
 const hands = [new THREE.Vector3(), new THREE.Vector3()]
 // redraw every lit surface in ink: one cheap banded light instead of physically based shading
 loading.stage('INKING THE STREETS', 0.52, 0.55)
@@ -91,7 +126,7 @@ function payTricks() {
   lastTrick = k
   player.boost = Math.min(2, player.boost + 0.35)
   player.flow = Math.min(1, (player.flow ?? 0) + (fresh ? 0.1 : 0.04))
-  hud.flash(TRICK_NAMES[k] + (fresh ? ' +' : ''))
+  combo.add('trick', TRICK_NAMES[k])
   sound.tone({ dur: 0.25, type: 'triangle', f0: fresh ? 990 : 740, gain: 0.03 })
 }
 rig.yaw = world.spawnYaw
@@ -144,6 +179,7 @@ const menu = new Menu({
   settings,
   onApply: applySettings,
   onPlay: () => {
+    leaveRace()
     state = 'playing'
     menu.hide()
     rig.snap()
@@ -155,17 +191,45 @@ const menu = new Menu({
     lockMouse()
   },
   onRestart: () => {
+    leaveRace()
     player.reset()
     state = 'playing'
     menu.hide()
     lockMouse()
   },
+  onRace: (id) => startRace(id),
+  onRetry: () => startRace(race.route.id),
+  onNext: () => startRace(ROUTES[(ROUTES.indexOf(race.route) + 1) % ROUTES.length].id),
   onQuit: () => {
+    leaveRace()
     state = 'menu'
     player.reset()
     menu.showMain()
   },
 })
+function startRace(id) {
+  slow = 1
+  result = null
+  race.start(id)
+  handleEvents() // turns the camera to the first gate
+  input.consumePressed()
+  state = 'playing'
+  menu.hide()
+  if (document.pointerLockElement !== canvas) lockMouse()
+}
+function leaveRace() {
+  slow = 1
+  race.leave()
+  combo.reset()
+}
+function showResult() {
+  slow = 1
+  state = 'result' // before the mouse is let go, so that doesn't read as a pause
+  race.leave()
+  document.exitPointerLock?.()
+  menu.showResult(result)
+}
+menu.fillRaces((r) => race.bestOf(r))
 // key labels follow the keyboard: the controls page and the in-game card redraw when it changes
 menu.fillControls()
 onLayout(() => menu.fillControls())
@@ -174,10 +238,16 @@ document.addEventListener('pointerlockchange', () => {
   // Esc releases the mouse: that's the pause button
   if (document.pointerLockElement !== canvas && state === 'playing') {
     state = 'paused'
-    menu.showPause()
+    menu.showPause(race.active)
   }
 })
 // clicking the game while playing re-captures the mouse
+// where the browser refused to hold the mouse, Esc has nothing to release: pause on the key itself
+addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape' || e.defaultPrevented || state !== 'playing' || document.pointerLockElement === canvas) return
+  state = 'paused'
+  menu.showPause(race.active)
+})
 canvas.addEventListener('click', () => state === 'playing' && document.pointerLockElement !== canvas && lockMouse())
 
 addEventListener('keydown', (e) => {
@@ -225,6 +295,7 @@ function governResolution(dt) {
 function handleEvents() {
   for (const e of player.events) {
     sound.play(e.type, e.v)
+    combo.event(e)
     // acrobatics: a perfect release always throws one, a good release now and then, a launch often
     const TRICKS = ['frontflip', 'backflip', 'corkscrew', 'twist']
     const pick = (list) => list[Math.floor(Math.random() * list.length)]
@@ -238,7 +309,7 @@ function handleEvents() {
       case 'catch': rig.kick(0.25); rig.punch(4); break
       case 'release': rig.kick(0.35); rig.punch(3 + 5 * (e.v || 0)); break
       case 'launch': rig.kick(0.4); break
-      case 'perfect': rig.kick(0.6); rig.punch(9); hud.flash('PERFECT'); break
+      case 'perfect': rig.kick(0.6); rig.punch(9); break
       case 'boost': rig.kick(0.5); rig.punch(6); break
       case 'roll': rig.kick(0.5); fx.ring(player.pos, 3 + e.v * 0.1, 0.35); fx.dust(player.pos, 8, 0.9, player.vel.clone().setY(0).multiplyScalar(0.15)); break
       case 'land': rig.kick(Math.min(0.5, e.v * 0.025)); if (e.v > 8) fx.dust(player.pos, 5, 0.6); break
@@ -254,7 +325,7 @@ function handleEvents() {
       case 'bonk': rig.kick(0.9); break
       case 'bounce': rig.kick(Math.min(0.7, e.v * 0.03)); break
       case 'flip': rig.kick(0.25); break
-      case 'reset': rig.yaw = world.spawnYaw; rig.pitch = -0.38; rig.snap(); break
+      case 'reset': player.model.cape.fresh = true; rig.yaw = player.heading; rig.pitch = -0.38; rig.snap(); break
     }
   }
   player.events.length = 0
@@ -280,26 +351,38 @@ function frame(now) {
 
   if (state === 'playing') {
     rig.look(input, dt)
-    if (!player.grapple) player.findTarget(camera.position, rig.forward(_fwd))
-    acc += dt
-    while (acc >= STEP) {
-      player.step(STEP, input, rig)
+    if (race.active && input.wasPressed('KeyR')) startRace(race.route.id)
+    if (race.state === 'count') {
+      race.count(dt)
       input.consumePressed()
-      acc -= STEP
+      acc = 0
+    } else {
+      if (!player.grapple) player.findTarget(camera.position, rig.forward(_fwd))
+      acc += dt * slow
+      while (acc >= STEP) {
+        player.step(STEP, input, rig)
+        race.step(STEP)
+        input.consumePressed()
+        acc -= STEP
+      }
+      handleEvents()
+      combo.update(dt * slow, player)
     }
-    handleEvents()
+    if (race.state === 'done' && (ending -= dt) <= 0) showResult()
   } else {
     input.consumePressed()
     acc = 0
   }
 
-  player.render(dt, state === 'playing' ? acc / STEP : 1)
+  player.render(state === 'playing' ? dt * slow : dt, state === 'playing' ? acc / STEP : 1)
+  race.update(state === 'playing' ? dt * slow : 0, calm())
   if (state === 'menu') flyover(time)
   else rig.follow(dt, player, player.renderPos)
   const quick = player.vel.length()
   fx.update(dt, camera, player.model.hands(hands), state === 'playing' && player.state !== 'ground' && !calm() ? Math.min(1, Math.max(0, (quick - 24) / 14)) : 0)
   world.update(camera.position, time, player.vel, state === 'menu' ? camera.position : player.renderPos)
   hud.update(dt, player, camera)
+  raceHud.update(race, combo, camera)
   payTricks()
   // footsteps at the pace of the stride; the wind and the city every frame
   const ground = Math.hypot(player.vel.x, player.vel.z)
@@ -330,6 +413,7 @@ function frame(now) {
 // one run to the compiler. Few enough pauses to be quick, short enough that the page never freezes.
 {
   const leaves = []
+  race.showAll(true)
   scene.traverse((o) => {
     if (o.isMesh || o.isLine || o.isPoints || o.isSprite) leaves.push(o)
   })
@@ -358,8 +442,9 @@ renderer.setAnimationLoop((now) => {
   drawn++
 })
 while (drawn < 4) await new Promise((r) => setTimeout(r, 30))
+race.leave()
 await loading.finish()
 menu.ready()
 
 // Handy in the browser console while tuning: __wraith.TUNE.pullMax = 45
-window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }
+window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, race, combo, startRace, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }

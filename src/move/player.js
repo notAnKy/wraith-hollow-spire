@@ -160,6 +160,14 @@ export class Player {
     this.emit('reset')
   }
 
+  // Set down somewhere, standing still and facing a way.
+  place([x, y, z], yaw) {
+    this.reset()
+    this.pos.set(x, y, z)
+    this.prev.copy(this.pos)
+    this.heading = yaw
+  }
+
   emit(type, v = 0) {
     this.events.push({ type, v })
   }
@@ -276,7 +284,7 @@ export class Player {
     _wish.set(0, 0, 0).addScaledVector(_f, mz).addScaledVector(_r, mx)
     if (_wish.lengthSq() > 1) _wish.normalize()
 
-    this.boost = Math.min(2, this.boost + dt / TUNE.boostRecharge)
+    this.boost = Math.min(2, this.boost + (dt / TUNE.boostRecharge) * (1 + 1.5 * (this.heat ?? 0)))
     const grap = input.wasPressed('KeyE', 'Mouse2')
     let jump = input.wasPressed('Space')
     // Space just before touching down still jumps
@@ -831,7 +839,7 @@ export class Player {
   // ---------------- landing ----------------
   // Momentum: the faster you're allowed to go depends on flow, built by chaining good swings.
   flowCap() {
-    return 27 + 15 * (this.flow ?? 0)
+    return 27 + 15 * (this.flow ?? 0) + 5 * (this.heat ?? 0)
   }
 
   land() {

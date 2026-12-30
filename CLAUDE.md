@@ -46,6 +46,11 @@ Every push to `main` deploys to https://wraith-hollow-spire.vercel.app/.
 | `src/render/fx.js` | Shock rings, dust, hand trails |
 | `src/render/sky.js` | Sky, moon, clouds, fog colour |
 | `src/world/course.js` | Builds the city: blocks, boxes for collision, everything added to the scene |
+| `src/race/routes.js` | The races: gates, start, medal times. **Raise `v` when a route changes**, so old times and ghosts are dropped |
+| `src/race/race.js` | Countdown, clock, gate and miss detection, the pull toward a gate, saved bests |
+| `src/race/ghost.js` | Records a run 20 times a second and plays it back through a second `WraithModel` |
+| `src/race/combo.js` | Style: what each move is worth, `player.heat` |
+| `src/race/gates.js`, `src/ui/racehud.js` | How the gates look; clock, arrow and style meter on screen |
 | `src/audio/sound.js` | Every sound, made in code |
 
 The world is the same on every load (seeded random). Collision is axis-aligned boxes in `world.boxes`. Physics steps at 120 Hz; yaw 0 looks down -Z; 1 unit is 1 m.
@@ -54,6 +59,8 @@ The world is the same on every load (seeded random). Collision is axis-aligned b
 
 - **Per-object values in shaders need `flatAttribute`** (`src/render/flat.js`), not `attribute`, when they feed a hash. Interpolation noise gets multiplied by 43758 and the result flickers on NVIDIA.
 - **`still()` is a promise.** A mesh marked still may never move or change its material or geometry afterwards. Any uniform its material reads that does change must be in the shared group (`.setGroup(renderGroup)`), as in `ink.js`. Batches from `chunked()` are marked for you.
+- **The ghost reads a stand-in player.** If the hero model starts using a new field of `player`, add it to `Recorder` and `Ghost` in `ghost.js` too.
+- **After teleporting him**, use `player.place()`: it emits `reset`, which re-hangs the cape and turns the camera.
 - **`noMerge`**: set `material.userData.noMerge = true` if the shader uses `instanceIndex`.
 - **Shadows are baked.** `bakeShade(boxes)` runs once. If the moon (`MOON` in `shade.js`) or a building moves, bake again.
 - **TSL names collide with ours.** Some variable names have broken shaders here (`dd`, `crown`, `shutter`, `slats`, `cap`). If a shader fails for no clear reason, rename.
@@ -83,5 +90,6 @@ A hidden tab gets no animation frames, so loading appears to hang there.
 
 1. `npm run build` passes and the console is clean.
 2. Swing down an avenue, run along a wall, dive off the Spire, land hard. Look at it, don't assume.
-3. Compare the frame time with the version before.
-4. Update `README.md` if controls changed and `DESIGN.md` if the feel or look did.
+3. Finish a race, start it again with the ghost, pause it, quit it.
+4. Compare the frame time with the version before.
+5. Update `README.md` if controls changed and `DESIGN.md` if the feel or look did.

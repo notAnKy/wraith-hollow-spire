@@ -100,6 +100,14 @@ The numbers live in `TUNE` in `src/move/player.js`; these are the ones to know.
 | **Boost** | A short burst where you're looking. | +12 m/s, 2 charges, 3 s each |
 | **Landing** | From 27 m/s down: a roll if you're moving, a slam and a half-second pause if you're not. | |
 
+### Races and style
+
+- **Gates:** three red crescent blades turning round an open middle, 7.4 m in radius. The next one shows dimmer behind it and the last one is gold. They draw him in gently over the last 44 m.
+- **A miss costs 2 seconds** and the race goes on. Nobody should ever have to turn round.
+- **The ghost** is your best run in flat red printer's dots, using the same animation as Wraith. It fades out right in front of the camera.
+- **Medal times** were set from test runs by a simple bot, so expect to adjust them once people play. They're in `src/race/routes.js`.
+- **Style** builds with different moves and burns away in a few seconds. Full style adds 5 m/s to the speed limit and makes boosts recharge 2.5 times faster. Crashing halves it, water empties it.
+
 Principles:
 
 - **Momentum is earned and kept.** Nothing sets your speed outright; moves add to it, drag and mistakes take it away.
@@ -126,6 +134,7 @@ Target: 60 fps on a mid-range laptop.
 
 ## 7. Next
 
-- **Goals:** a checkpoint race from the top of the Spire, then rooftop events.
+- **Races:** an online leaderboard and links to challenge a friend's ghost.
+- **Rooftop events** and things to find in the city.
 - **Gamepad and touch.**
 - Combat stays out until all of this feels finished.

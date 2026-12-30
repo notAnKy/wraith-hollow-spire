@@ -30,7 +30,7 @@ Best in Chrome or Edge on a computer with a mouse. If your laptop has two graphi
 | Shift | Boost in the air, sprint on foot |
 | Q / A | Dive with the wings open |
 | F | Trick |
-| R | Back to the Spire |
+| R | Back to the Spire. In a race: start again |
 | Esc | Pause |
 
 ### Moves
@@ -40,6 +40,16 @@ Best in Chrome or Edge on a computer with a mouse. If your laptop has two graphi
 - **Plunge:** look down while falling to go head first, much faster.
 - **Brake:** hold back while falling to spread out and slow down.
 - **Landing:** keep moving to roll and keep your speed. Come down hard standing still and you'll slam the ground.
+
+## Races
+
+Three races, under RACES in the menu: **First Flight**, **Neon Corners** and **Moonfall**. Fly through the red gates in order. Missing one costs 2 seconds, so never turn back.
+
+- Beat the times for bronze, silver and gold.
+- After your first finish you race a red **ghost** of your own best run.
+- Times and ghosts are saved in your browser.
+
+**Style** counts everywhere, not only in races. Perfect releases, wall runs, tricks, close passes and gates build a multiplier up to ×5. The higher it is, the faster you can go and the quicker your boosts come back. Mix your moves: repeating one is worth less each time.
 
 The keyboard layout (QWERTY or AZERTY) can be set in Settings.
 
