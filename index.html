@@ -25,8 +25,9 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <style>
-      /* the lettering is Impact; phones do not have it, so they use their own heaviest narrow face */
-      @font-face { font-family: 'Wraith Head'; src: local('HelveticaNeue-CondensedBlack'), local('AvenirNextCondensed-Heavy'), local('RobotoCondensed-Bold'), local('Roboto Condensed Bold'); }
+      /* the lettering is Impact. Phones do not have it: they load Anton (18 KB), set to sit on the same lines.
+         Only letters Impact has are listed, so a computer never downloads it. */
+      @font-face { font-family: 'Wraith Head'; src: url('/src/assets/anton.woff2') format('woff2'); font-display: block; ascent-override: 104%; descent-override: 18%; line-gap-override: 0%; unicode-range: U+0020-007E, U+00A0-00FF, U+2013, U+2019, U+2026, U+2212; }
       :root {
         --ink: #05040a;
         --violet: #3a1b5c;
@@ -435,7 +436,8 @@
         <div class="credits">WRAITH · HOLLOW SPIRE<br />Built in Three.js (WebGPU).<br /><br />
           Surfaces painted in code, after the brushed-swatch technique of swing (earthtojake, MIT).<br />
           Night sky and street models: Poly Haven (CC0).<br />
-          Hero body and animations: Quaternius (CC0).</div>
+          Hero body and animations: Quaternius (CC0).<br />
+          Lettering on phones: Anton, The Anton Project Authors (OFL).</div>
       </section>
       <div class="hint" id="hint"><kbd>↑</kbd><kbd>↓</kbd><span>choose</span><kbd>ENTER</kbd><span>select</span><kbd>ESC</kbd><span>back</span></div>
     </div>
