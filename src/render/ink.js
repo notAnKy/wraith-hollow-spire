@@ -1,10 +1,14 @@
 import * as THREE from 'three/webgpu'
-import { Fn, uniform, vec3, vec4, float, normalWorld, positionWorld, dot, max, smoothstep, mix, clamp, inversesqrt, texture, materialColor } from 'three/tsl'
+import { Fn, uniform as uniformOf, renderGroup, vec3, vec4, float, normalWorld, positionWorld, dot, max, smoothstep, mix, clamp, inversesqrt, texture, materialColor } from 'three/tsl'
+import { MOON, moonlit } from './shade.js'
 
 // The comic "ink" shading every lit surface in the city shares, after the way swingverse paints:
 // one cheap formula instead of physically based lighting. A banded key light (lit side, shade side,
 // a hard terminator between), a sky/ground fill, and the few nearest neon lights spilling colour.
-// No shadow maps, no reflections, no light clusters.
+// The moon's shadows are baked (shade.js). No shadow maps, no reflections, no light clusters.
+
+// shared by every draw, refreshed once a frame (render/still.js depends on it)
+const uniform = (v) => uniformOf(v).setGroup(renderGroup)
 
 export const INK_LIGHTS = 8
 const lightPos = [] // xyz, w = 1 / range^4
@@ -15,11 +19,11 @@ for (let i = 0; i < INK_LIGHTS; i++) {
 }
 
 export const inkKey = {
-  dir: uniform(new THREE.Vector3(-0.55, 0.38, -0.74).normalize()),
+  dir: uniform(MOON.clone()),
   // a pale rose moon as the key, violet sky fill, a dark wine bounce from the street
   // warm against cool: an amber-rose key, a blue sky fill. Colour separation is what makes it pop.
-  col: uniform(new THREE.Color().setRGB(1.0, 0.74, 0.58).multiplyScalar(1.05)),
-  sky: uniform(new THREE.Color().setRGB(0.3, 0.37, 0.7).multiplyScalar(0.95)),
+  col: uniform(new THREE.Color().setRGB(1.0, 0.7, 0.5).multiplyScalar(1.75)),
+  sky: uniform(new THREE.Color().setRGB(0.27, 0.34, 0.74).multiplyScalar(0.9)),
   ground: uniform(new THREE.Color().setRGB(0.3, 0.13, 0.2).multiplyScalar(0.8)),
 }
 
@@ -40,7 +44,9 @@ export function setInkLights(list) {
 const inkLight = Fn(() => {
   const N = normalWorld
   const nl = dot(N, inkKey.dir)
-  const keyBand = smoothstep(-0.02, 0.1, nl)
+  // lit side, shade side, and the long shadows the towers throw (shade.js); down in the streets the
+  // city's own glow keeps the shade from going dead
+  const keyBand = smoothstep(-0.02, 0.1, nl).mul(mix(mix(float(0.62), float(0.2), smoothstep(5.0, 45.0, positionWorld.y)), float(1), moonlit()))
   const L = mix(inkKey.ground, inkKey.sky, N.y.mul(0.5).add(0.5)).add(inkKey.col.mul(keyBand)).toVar()
   for (let i = 0; i < INK_LIGHTS; i++) {
     const d = lightPos[i].xyz.sub(positionWorld)

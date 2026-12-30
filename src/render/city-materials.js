@@ -4,6 +4,7 @@ import {
   step, smoothstep, max, min, mix, sin, dot, pow, clamp, time, mx_noise_float, fwidth, exp, mod, length, cameraPosition, normalize, reflect,
 } from 'three/tsl'
 import { flatAttribute } from './flat.js'
+import { MOON, moonlit } from './shade.js'
 
 // Pseudo-random 0..1 from a vec2.
 const h21 = (p) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453))
@@ -136,7 +137,10 @@ export function buildingMaterial(key) {
   const ring = outer.sub(mask).max(0.0).mul(zone).mul(has)
 
   const floorLit = h21(vec2(cell.y.add(faceId.mul(31.0)), seed.mul(77.0)))
-  const litRate = select(floorLit.greaterThan(0.93), float(0.8), float(L.lit))
+  // some buildings blaze, some have gone home: big dark shapes between the bright ones
+  const awake = h21(vec2(seed, 71.0))
+  const busy = select(awake.lessThan(0.34), float(0.22), select(awake.lessThan(0.78), float(0.85), float(1.75)))
+  const litRate = select(floorLit.greaterThan(0.95), float(0.8), float(L.lit).mul(busy).min(0.75))
   const lit = step(float(1).sub(litRate), h21(cell.add(vec2(faceId.mul(17.3), seed.mul(101.0)))))
   const hc = h21(cell.yx.mul(1.31).add(seed))
   const lightCol = select(hc.lessThan(0.62), vec3(1.0, 0.62, 0.3),
@@ -153,13 +157,16 @@ export function buildingMaterial(key) {
   const darkPane = mix(vec3(0.02, 0.025, 0.07), vec3(0.06, 0.09, 0.22), wf.y).add(vec3(0.5, 0.55, 0.8).mul(glint).mul(0.35))
   // window cross bar, in ink
   const bar = max(aaIn(wf.x, 0.48, 0.52, pw.x.mul(1.5)), aaIn(wf.y, 0.6, 0.63, pw.y.mul(1.5))).mul(isWin)
-  const pane = mix(darkPane, litPane, lit)
+  // glass turned to the moon holds the ember sky, brighter up the pane; the towers' shadows cut across it
+  const facing = smoothstep(0.05, 0.3, dot(n, vec3(MOON.x, MOON.y, MOON.z))).mul(moonlit())
+  const ember = mix(vec3(0.3, 0.05, 0.14), vec3(0.95, 0.34, 0.17), smoothstep(0.0, 1.0, wf.y.mul(0.7).add(h21(cell.add(seed)).mul(0.3))))
+  const pane = mix(mix(darkPane, ember.add(vec3(0.9, 0.6, 0.4).mul(glint).mul(0.4)), facing.mul(0.85)), litPane, lit)
 
   // far away the grid is smaller than a pixel: use its average instead of shimmering
   const far = smoothstep(0.25, 0.6, max(fwidth(g.x), fwidth(g.y)))
   const winFrac = float(1).sub(MX.mul(2)).mul(float(1).sub(MY.mul(1.5)))
-  const avgEmit = vec3(1.0, 0.5, 0.4).mul(winFrac.mul(L.lit * 0.6)).mul(step(4.5, wp.y)).mul(side)
-  const windowEmit = mix(pane.mul(isWin), avgEmit, far)
+  const avgEmit = vec3(1.0, 0.5, 0.4).mul(winFrac.mul(L.lit * 0.6).mul(busy)).mul(step(4.5, wp.y)).mul(side)
+  const windowEmit = mix(pane.mul(isWin), avgEmit.add(vec3(0.5, 0.15, 0.13).mul(facing).mul(winFrac).mul(has).mul(step(4.5, wp.y)).mul(side)), far)
   const glassMask = mix(isWin, winFrac.mul(has).mul(step(4.5, wp.y)).mul(side), far)
 
   // ---- the facade variants, drawn on the wall ----
@@ -267,7 +274,7 @@ export function buildingMaterial(key) {
   // a little light bounced up from the neon streets onto the lower walls
   const bounce = vec3(0.5, 0.05, 0.22).mul(exp(max(wp.y, 0.0).div(-18.0))).mul(pal).mul(0.18).mul(side)
   // thin warm rim lines on corners and rooflines, brighter on the faces turned to the light
-  const sunDir = normalize(vec3(-0.55, 0.38, -0.74))
+  const sunDir = vec3(MOON.x, MOON.y, MOON.z)
   const lightFacing = max(dot(n, sunDir), 0.0)
   const ew = fwidth(u).mul(1.2).max(0.02)
   const corner = float(1).sub(smoothstep(ew, ew.mul(2.5), min(u, faceW.sub(u))))
@@ -387,7 +394,18 @@ export function streetMaterial() {
   const pools = lcZ.mul(poolZ).add(lcX.mul(poolX)).mul(inCity).mul(max(road, walk))
   // only the nearest few lamps light the street for real; past them the pools are painted
   const farOff = smoothstep(18.0, 45.0, length(wp.sub(cameraPosition)))
-  m.emissiveNode = pools.mul(base.add(0.05)).mul(1.6).mul(farOff)
+  // from up high the avenues run with light: white coming, red going
+  const far2 = smoothstep(70.0, 130.0, length(wp.sub(cameraPosition)))
+  const stream = (c, along, dist, other, id) => {
+    const way = select(c.lessThan(22.0), float(1), float(-1))
+    const s = along.add(time.mul(way).mul(13.0)).div(11.0).add(way.mul(0.31)).add(id.mul(0.37))
+    const f = fract(s)
+    const on = step(0.52, h21(vec2(floor(s), id.mul(3.0).add(way))))
+    const body = step(abs(dist.sub(3.3)), 0.75).mul(step(0.2, f)).mul(step(f, 0.42)).mul(on).mul(step(other, 1e3))
+    return select(way.greaterThan(0.0), vec3(1.0, 0.8, 0.5).mul(2.6), vec3(1.0, 0.05, 0.08).mul(3.0)).mul(body)
+  }
+  const flow = stream(cx, wp.z, dx, dz, kx).mul(step(dx, 7.0)).add(stream(cz, wp.x, dz, dx, kz).mul(step(dz, 7.0)).mul(step(7.0, dx))).mul(inCity).mul(far2)
+  m.emissiveNode = pools.mul(base.add(0.05)).mul(1.6).mul(farOff).add(flow)
   m.envMapIntensity = 0.1
   return m
 }

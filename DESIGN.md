@@ -1,8 +1,8 @@
 # WRAITH — Hollow Spire
 
-An open-world, third-person grapple-and-glide game in the browser. You are **Wraith**, a figure in black who hunts from the rooftops of **Hollow Spire**, a rain-soaked neon city where old gothic towers stab up through a future skyline. Built entirely in code with Three.js.
+An open-world, third-person grapple-and-glide game in the browser. You are **Wraith**, a figure in black who hunts from the rooftops of **Hollow Spire**, a neon island city where old gothic towers stab up through a modern skyline. Built entirely in code with Three.js.
 
-Reference for the *approach* (not the look): [earthtojake/swing](https://github.com/earthtojake/swing): a procedural city, custom shaders, obsessively tuned movement and synthesized sound.
+Reference for the *approach* (not the look): [earthtojake/swing](https://github.com/earthtojake/swing): a procedural city, custom shaders, obsessively tuned movement and sound made in code.
 
 > **Rule:** Everything here is original. No existing characters, logos, names, cities or designs. Wraith and Hollow Spire are ours.
 
@@ -10,14 +10,15 @@ Reference for the *approach* (not the look): [earthtojake/swing](https://github.
 
 ## 1. Pillars
 
-1. **Movement first.** Grapple → launch → glide → dive → pull up → grapple again, without ever touching the street. If it doesn't feel great in grey boxes, no art will save it.
+1. **Movement first.** Grapple → launch → glide → dive → pull up → grapple again, without ever touching the street. If it doesn't feel great, no art will save it.
 2. **One look, everywhere.** Every surface goes through our own shaders. No stock assets that clash.
-3. **A black cut-out against neon.** Wraith is always the darkest, sharpest thing on screen.
-4. **Atmosphere is gameplay.** Rain, fog and light tell you where you are and where to go.
+3. **A black figure and a red cape against neon.** You can find Wraith on screen from any angle, at any distance.
+4. **The sky is a compass.** The big moon and the ember horizon are always on the same side, so light tells you which way you're facing.
+5. **Smooth on ordinary laptops.** A better picture never costs frames.
 
 ---
 
-## 2. Look: neon ink and rain
+## 2. Look: neon ink under a harvest moon
 
 ### Palette
 
@@ -27,116 +28,104 @@ Reference for the *approach* (not the look): [earthtojake/swing](https://github.
 | Mid shadow | Violet haze | `#3A1B5C` |
 | City glow (main) | Hot magenta | `#FF2E9A` |
 | City glow (warm) | Neon rose / red | `#FF4A5E` |
-| Traffic / secondary | Headlight teal | `#36E0C8` |
+| Moonlight, horizon | Ember orange | `#FF8A4A` |
+| Secondary | Teal | `#36E0C8` |
 | Highlight | Paper white | `#F6F1FF` |
-| **Wraith accent** | **Hot red** (visor, emblem, wing edges, grapple line) | `#FF2438` |
+| **Wraith accent** | **Hot red** (cape, visor, emblem, wing edges) | `#FF2438` |
 | Wraith body | Void black | `#05040A` |
 
-- Shadows are never pure black. They fall into indigo and violet. Only Wraith is near true black.
-- Magenta dominates the city. Teal and red are for traffic and signals.
-- Hot red is Wraith's accent: visor line, emblem, wing edges and grapple line, glowing against the black suit (changed from cyan, 2026-12-20). His eyes stay white.
+- Shadows are never pure black. They fall into indigo and violet. Only Wraith's suit is near true black.
+- Warm against cold: ember light on the moon's side of everything, violet on the other.
+- Hot red belongs to Wraith: cape, visor, emblem, wing edges, trails. His eyes stay white.
 
 ### Finish
 
-- **Painted comic surfaces:** flat colour washes, brush texture and hand-drawn hatching in shadows.
-- **Ink:** dark outlines found from depth and normals, thicker up close, plus ink splatter on impacts and fast moves.
-- **Misprint:** slight colour separation at the edges of the screen that grows with speed.
-- **Halftone dots** in the deep shadows.
-- **Speed:** motion smears, speed lines and a wider field of view as you go faster.
-- **Camera:** low, wide and slightly tilted when it's dramatic.
-- Bloom on neon, film grain and a vignette.
+- **Flat colour in bands**, with hatching in the shade. No smooth photoreal shading.
+- **Ink:** dark outlines found from depth and normals, thicker up close.
+- **Real shadows:** the towers throw long hard shadows from the moon across walls, roofs and streets. In the streets the city's own glow keeps the shade from going dead.
+- **Glass:** windows facing the moon hold the ember sky, cut off where a shadow falls. Some buildings blaze with light and some are nearly dark, so the skyline has big shapes in it.
+- **Halftone dots** in the deep shadows, slight colour misprint toward the edges of the screen, film grain, a vignette and bloom on the neon.
+- **Speed:** thin, short speed lines, a wider lens and red trails off the hands. They must never block the view.
+- **Impacts:** a jagged drawn shock ring and puffs of dust.
 
 ### Hollow Spire (the city)
 
 - **The canyons:** narrow, very tall streets lined with stacks of vertical neon signs in our own made-up script and brand names.
 - **The old city:** gothic cathedral towers, spires, flying buttresses and **gargoyles** (perch points) rising through the new buildings.
-- **Traffic:** flying car lanes at a few heights, elevated train lines and ground traffic with streaking tail-lights.
-- **Weather:** constant rain, height fog that glows from the signs below it, low clouds and searchlights sweeping the cloud base.
-- **Wet ground:** streets and roofs that reflect neon as long vertical smears, the painted way rather than with true mirrors.
-- **Landmarks you can steer by:** a tower in the middle of the city that is taller than everything else (**the Spire**), a river with a suspension bridge, an elevated rail loop and a blimp circling overhead.
+- **Traffic:** cars, taxis, vans and pickups in the streets, parked along the kerbs, and running as streams of white and red light when seen from above. People on the pavements.
+- **Weather:** a clear night with drawn, cut-out clouds. Rain is a setting, off by default.
+- **The edge:** water all round, with bridges, cranes, parks and trees.
+- **Landmarks you can steer by:** **the Spire** in the middle, taller than everything else, the cathedral, the bridges and the moon.
 
 ---
 
 ## 3. The hero: Wraith
 
-- A sleek black suit, matte with a slight sheen, that reads as one solid silhouette.
-- A smooth helmet with **two glowing white eyes** and a thin ghost-cyan line around the visor.
-- **Wings that snap out from the arms** as rigid, blade-like fins with a cyan edge. A short tattered cloak hangs from the shoulders and moves with cloth simulation when he's standing or perched.
-- **Emblem:** a thin upside-down crescent split by one vertical slash, glowing faint cyan on the chest.
-- **Personality through animation:** still and coiled when perched, explosive when he launches, controlled and predatory in a glide.
+- A sleek black suit, lit from behind on both sides so its outline always reads.
+- A smooth helmet with **two glowing white eyes** and a thin red line round the visor.
+- **A long red cape**, wine-dark inside, cut into five blades at the hem. It's real cloth: it streams in a fall, fills like a sail when he brakes and settles when he lands.
+- **Wings that snap out from the arms** as rigid, blade-like fins with a red edge, only while gliding.
+- **Emblem:** a thin upside-down crescent split by one vertical slash.
+- **Personality through animation:** coiled when perched, explosive when he launches, controlled and predatory in the air.
+
+### Falling
+
+A fall is a small performance, never one held pose:
+
+1. **Leap:** arms thrown forward, back arched, legs trailing.
+2. **Float:** a beat of weightlessness at the top.
+3. **Belly down:** he tips over and spreads out, shivering in the wind, leaning into every turn.
+4. **Plunge:** head first, arms back, if you look down or fall for long.
+5. **Brace:** near the ground he somersaults to get his feet under him.
+6. **Landing:** a roll that keeps his speed if he's moving, a one-fist slam if he's not.
+
+The leading side changes from fall to fall, and springs carry him between poses so nothing snaps.
 
 ---
 
 ## 4. Movement
 
-All numbers are starting points, to be tuned in the test area.
+The numbers live in `TUNE` in `src/move/player.js`; these are the ones to know.
 
-| Move | How it works | Starting numbers |
+| Move | How it works | Numbers |
 | --- | --- | --- |
-| **Grapple** | Aim at a ledge, gargoyle or roof edge (snaps to targets near the crosshair). A line fires and pulls you in. | Range 95 m, pull up to 55 m/s |
-| **Launch** | Press again as you arrive and you're thrown up and forward off the edge. Good timing gives more height. | +16 m/s up, keeps your forward speed |
-| **Glide** | Open the wings in the air. Lift grows with speed; the stick bends your path but doesn't stop momentum. | Cruise about 18 m/s, sinking about 2.5 m/s |
-| **Dive** | Fold the wings and drop to build speed. | Up to 50 m/s |
-| **Pull up** | Open out of a dive to trade speed for height. Some speed is lost each time, so you have to keep grappling. | About 85% kept |
-| **Boost** | A short thruster burst in the direction you're looking. Changes direction or saves you. | +12 m/s, 2 charges, about 3 s recharge |
-| **Perch** | Land on a gargoyle or spire tip to crouch and lock on. Launches from a perch go higher. | |
-| **Ground** | Run, jump, mantle ledges and roll on a hard landing. | |
+| **Swing** | Hold E in the air. The line picks a good grip ahead of you; let go on the way up. A well-timed release is PERFECT and adds speed. | About 30 m/s on average, 41 at the peak |
+| **Zip** | E on the ground: pulled up to the ledge you aim at. | Reach 160 m, up to 38 m/s |
+| **Launch** | Hold E or press Space as you arrive: thrown up and off the edge. | 18 m/s up, 22 if perfect |
+| **Jump** | Higher the longer you hold. A press just before landing still counts. | 1.35 to 2.3 m |
+| **Wall run** | Hold forward into a wall. Square on goes up, at an angle goes along. Reaching the top vaults you onto the roof. | 0.95 s up (about 8 m), 1.6 s along |
+| **Wall kick** | Space on a wall. | 9.5 m/s out, 11.5 up |
+| **Fall** | Real air drag, so falling speed levels off by itself. | 41 m/s, plunging 56, braking 21 |
+| **Glide** | Space opens the wings. Dive for speed, pull up for height. | Cruises around 20 m/s, dives past 45 |
+| **Boost** | A short burst where you're looking. | +12 m/s, 2 charges, 3 s each |
+| **Landing** | From 27 m/s down: a roll if you're moving, a slam and a half-second pause if you're not. | |
 
-### Controls (keyboard and mouse)
+Principles:
 
-| Action | Key |
-| --- | --- |
-| Move / steer | WASD |
-| Look | Mouse |
-| Jump / open–close wings in the air | Space |
-| Grapple | Tap E or right mouse: pull in and land on the ledge |
-| Grapple launch | Hold E through the pull (or press Space while pulled): thrown up and off the ledge |
-| Let go of the line | Tap E again mid-pull: keep all your speed |
-| Dive | Hold Q (not Ctrl: Ctrl+W would close the tab mid-flight) |
-| Boost | Shift |
-| Crouch / perch | C |
-| Pause | Esc |
+- **Momentum is earned and kept.** Nothing sets your speed outright; moves add to it, drag and mistakes take it away.
+- **Forgiving timing.** Early presses are remembered, grips are chosen for you.
+- **The camera sells the speed.** It closes in on a plunge, leans into swings, changes shoulder along a wall, and never goes through one. The Reduced Motion setting turns off the shake, the roll and the lens changes.
 
-Gamepad and touch come later and follow the same layout as swing.
+Controls are in the [README](README.md).
 
 ---
 
 ## 5. Sound
 
-All synthesized in code, like swing:
-- Rain on different surfaces and distant traffic hum.
-- Wind that builds as you dive, plus the snap of the wings opening.
-- The grapple: a fire whine, a line hiss and a solid hit when it catches.
-- Score: a dark synth bass with half-time drums that gets more intense with speed.
+Everything is made in code and kept quiet: air that rises gently with speed, cloth, footsteps, the line, landings, the far-off city. Soft, natural noise and thumps. No harsh synths.
 
 ---
 
 ## 6. Tech
 
-- **Three.js** (latest) and **Vite**, plain JavaScript modules.
-- `src/core/`: loop, input, camera and settings
-- `src/move/`: player physics (grapple, glide, dive, boost, perch, ground)
-- `src/world/`: city generator (blocks, towers, gothic parts, signs, traffic, perch points and collision)
-- `src/render/`: custom materials and the final image pass (wash, ink, halftone, misprint, bloom and grain)
-- `src/fx/`: rain, fog, searchlights, ink splatter and speed lines
-- `src/hero/`: the Wraith model, wings, cloak cloth and animation
-- `src/audio/`: sound synthesis and mixing
-- Performance target: 60 fps on a mid-range laptop. Instanced rendering for windows, signs and rain. One shared colour atlas.
+Three.js (WebGPU) and Vite, plain JavaScript modules. The code map, the performance budget and the known traps are in [CLAUDE.md](CLAUDE.md).
+
+Target: 60 fps on a mid-range laptop.
 
 ---
 
-## 7. Milestones
+## 7. Next
 
-Each milestone is done when its last line is true.
-
-1. **Movement test area:** grey blocks, pillars and perch posts, with grapple, launch, glide, dive, pull up, boost and a speed-aware camera.
-   *Done when a lap around the test area without touching the ground feels great.*
-2. **City generator:** street grid, canyon towers, gothic cathedral blocks, the Spire, the river and bridge, and perch points.
-   *Done when the city is fun to cross with the movement from milestone 1.*
-3. **The look:** palette, painted materials, ink outlines, fog, rain, wet reflections, neon signs, searchlights and post-processing.
-   *Done when a screenshot looks like our reference art.*
-4. **Wraith:** model, wing animation, cloak cloth and the poses for perch, launch, glide and dive.
-   *Done when he reads as a black silhouette from any angle.*
-5. **Sound:** rain, wind, grapple and the score.
-6. **Goals:** a checkpoint race from the top of the Spire, then rooftop events.
-   *Combat is left out until all of this feels finished.*
+- **Goals:** a checkpoint race from the top of the Spire, then rooftop events.
+- **Gamepad and touch.**
+- Combat stays out until all of this feels finished.

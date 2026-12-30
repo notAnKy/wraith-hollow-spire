@@ -7,12 +7,14 @@ import { STYLE, surfaceOf } from './style.js'
 import { buildingMaterial, streetMaterial, postMaterial, parkMaterial } from '../render/city-materials.js'
 import { makeWater } from '../render/water.js'
 import { buildStructures } from '../render/structures.js'
-import { flushStatic } from '../render/merge.js'
+import { flushStatic, flushFar } from '../render/merge.js'
+import { still } from '../render/still.js'
 import { makeSky, makeFog } from '../render/sky.js'
 import { buildSigns, buildFascias } from '../render/signs.js'
 import { buildProps } from '../render/props.js'
 import { buildTraffic } from '../render/traffic.js'
 import { makeRain } from '../render/rain.js'
+import { bakeShade } from '../render/shade.js'
 import { makeBeams } from '../render/beams.js'
 import { buildArchitecture } from '../render/architecture.js'
 import { makeLightPool } from '../render/lightpool.js'
@@ -354,7 +356,7 @@ export function buildCourse(scene, surfaces, environment, models, hero) {
     const mesh = buildMesh(list, materials[key])
     mesh.castShadow = key !== 'street'
     mesh.receiveShadow = true
-    scene.add(mesh)
+    scene.add(still(mesh))
   }
 
   // Light: a cold moon with shadows, a faint violet sky fill, and the night HDRI for soft light and reflections.
@@ -380,6 +382,9 @@ export function buildCourse(scene, surfaces, environment, models, hero) {
   const MOON_DIR = new THREE.Vector3(-0.55, 0.38, -0.74).normalize()
   scene.add(hemi, moon, moon.target)
 
+  const t0 = performance.now()
+  bakeShade(boxes)
+  console.log('moon shadows baked in', Math.round(performance.now() - t0), 'ms')
   const sky = makeSky()
   const signs = buildSigns(boxes, mulberry32(99))
   const props = buildProps(boxes, mulberry32(7), surfaces)
@@ -400,9 +405,9 @@ export function buildCourse(scene, surfaces, environment, models, hero) {
   scene.add(structures.group)
   // every static prop above, baked into one mesh per area and material
   const merged = flushStatic()
-  scene.add(merged)
+  scene.add(merged, flushFar())
   console.log('merged statics', merged.userData.stats)
-  const lights = makeLightPool(scene, [...arch.lampLights, ...signs.lights, ...street.lights, ...cathedral.lights])
+  const lights = makeLightPool([...arch.lampLights, ...signs.lights, ...street.lights, ...cathedral.lights])
   let lastTime = 0
 
   // Rooftop props collide too (added after the meshes and grapple targets are built, so they're invisible boxes).

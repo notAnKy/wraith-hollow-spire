@@ -14,9 +14,9 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 // with edge-aware sharpening, so the picture stays crisp instead of turning into stretched pixels.
 export const QUALITY = {
   // temporal: TRAA + FSR sharpening (several full-screen passes); otherwise one FXAA pass
-  high: { label: 'HIGH', maxScale: 1.0, ao: true, temporal: true, lights: 256 },
-  medium: { label: 'MEDIUM', maxScale: 1.0, ao: false, temporal: false, lights: 48 },
-  low: { label: 'LOW', maxScale: 0.9, ao: false, temporal: false, lights: 24 },
+  high: { label: 'HIGH', maxScale: 1.0, ao: true, temporal: true },
+  medium: { label: 'MEDIUM', maxScale: 1.0, ao: false, temporal: false },
+  low: { label: 'LOW', maxScale: 0.9, ao: false, temporal: false },
 }
 
 export async function makeRenderer(canvas) {

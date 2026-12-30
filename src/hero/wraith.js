@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
-import { vec3, float, abs, dot, normalize, normalWorld, positionWorld, cameraPosition, smoothstep, max } from 'three/tsl'
+import { vec3, float, abs, dot, normalize, normalWorld, positionWorld, cameraPosition, smoothstep, mix } from 'three/tsl'
 import { inkKey } from '../render/ink.js'
+import { Actor } from './actor.js'
+import { Cape } from './cape.js'
 
 // Wraith's accent: hot red, the one colour on him that glows against the black suit
 const ACCENT = new THREE.Color(0xff2438)
@@ -32,7 +34,8 @@ function inkSuit({ base = vec3(0.01, 0.01, 0.022), hi = vec3(0.07, 0.09, 0.22), 
   const sliver = smoothstep(0.955, 0.968, dot(N, normalize(inkKey.dir.add(V))))
   const edge = smoothstep(0.74, 0.8, float(1).sub(abs(dot(N, V))))
   m.colorNode = base.mul(fill.mul(0.5).add(0.6)).add(hi.mul(broad)).add(vec3(0.5, 0.56, 0.8).mul(sliver).mul(shine))
-  m.emissiveNode = vec3(1.0, 0.16, 0.3).mul(edge).mul(rim).mul(max(float(0.35), float(1).sub(broad)))
+  // two rims: hot red from the street on the shade side, pale moonlight on the other
+  m.emissiveNode = mix(vec3(1.0, 0.12, 0.28), vec3(1.0, 0.8, 0.75), smoothstep(0.0, 0.2, nl)).mul(edge).mul(rim).mul(1.25)
   return m
 }
 function suitMaterial() {
@@ -82,7 +85,7 @@ export class WraithModel {
 
     const bone = (n) => model.getObjectByName(n)
     this.bones = {}
-    for (const n of ['Head', 'spine_03', 'pelvis', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r']) {
+    for (const n of ['Head', 'neck_01', 'spine_01', 'spine_02', 'spine_03', 'pelvis', 'foot_l', 'foot_r', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r']) {
       this.bones[n] = bone(n)
     }
     // Bind pose (a T-pose): arms straight out. Blending arms toward it spreads them along the wings.
@@ -172,7 +175,11 @@ export class WraithModel {
       this.wings.push(pivot)
     }
 
+    // the cape hangs from the same mount
+    this.cape = new Cape(scene, mount, this.bones)
+
     // ---- animation ----
+    this.actor = new Actor(this.bones, this.bind)
     this.mixer = new THREE.AnimationMixer(model)
     this.actions = {}
     for (const clip of hero.animations) {
@@ -193,9 +200,7 @@ export class WraithModel {
 
     this.open = 0
     this.spread = 0
-    this.pitch = 0
     this.bankY = 0
-    this.rollZ = 0
     this.reach = 0
     // where the line leaves his hand (world space), for the grapple line
     this.hand = new THREE.Vector3()
@@ -247,11 +252,13 @@ export class WraithModel {
     this.current = name
   }
 
-  update(dt, p, pos) {
+  update(dt, p, pos, ground = 0) {
     this.root.position.copy(pos)
     this.root.rotation.y = p.heading
+    const A = this.actor
 
     const h = Math.hypot(p.vel.x, p.vel.z)
+    // where the body leans when it isn't falling (falling belongs to the actor)
     let tPitch = 0
     let tBank = 0
     let tOpen = 0
@@ -267,8 +274,6 @@ export class WraithModel {
         break
       case 'grapple': {
         this.play('Jump_Loop', 0.15)
-        tOpen = 0.08
-        tSpread = 0.3
         // hang from the rope: the body leans toward the grip, forward and to the side
         const a = p.grapple?.t?.aim
         if (a) {
@@ -278,35 +283,42 @@ export class WraithModel {
         } else tPitch = -0.45
         break
       }
-      case 'air': {
-        this.play(p.vel.y > 2 ? 'Jump_Start' : 'Jump_Loop', 0.2)
-        // falling fast: head first into a dive, arms out, the blades half open
-        const fall = clamp((-p.vel.y - 10) / 16, 0, 1)
-        tPitch = clamp(-p.vel.y * 0.01, -0.3, 0.2) * (1 - fall) - 1.25 * fall
-        tOpen = 0.05 + 0.25 * fall
-        tSpread = 0.55 * fall
+      case 'air':
+        this.play('Jump_Loop', 0.2)
         break
-      }
+      case 'wall':
+        // running on the wall: feet to it, the body thrown out from it
+        this.play('Sprint_Loop', 0.1, clamp(p.vel.length() / 8, 0.9, 1.7))
+        tPitch = p.wall.up ? 1.05 : -0.12
+        tRoll = p.wall.up ? 0 : p.wall.side * 0.62
+        break
       default:
-        if (p.rollTime > 0) this.play('Roll', 0.08, 1.4)
+        if (A.slam > 0 && h < 6) this.play('Crouch_Idle_Loop', 0.05)
+        else if (p.rollTime > 0) this.play('Roll', 0.08, 1.4)
         else if (p.perched) this.play('Crouch_Idle_Loop', 0.25)
         else if (h < 0.6) this.play('Idle_Loop', 0.25)
         else if (h < 3.5) this.play('Walk_Loop', 0.2, h / 1.6)
         else if (h < 9) this.play('Jog_Fwd_Loop', 0.2, h / 4.5)
         else this.play('Sprint_Loop', 0.2, h / 8.5)
+        // leaning into the run and into turns
+        tPitch = p.rollTime > 0 ? 0 : -0.012 * h
+        tRoll = clamp((p.turning ?? 0) * h * 0.012, -0.3, 0.3)
     }
 
-    const k = damp(p.state === 'glide' ? 8 : 12, dt)
-    this.pitch += (tPitch - this.pitch) * k
-    this.bankY += (tBank - this.bankY) * k
-    this.rollZ += (tRoll - this.rollZ) * k
+    if (this.trick && (p.state === 'ground' || p.state === 'grapple' || p.state === 'wall')) this.trick = null
+    A.act(dt, p, ground, this.trick)
+    if (p.state !== 'air') {
+      // whole turns picked up in the air are dropped on the way out
+      while (A.pitch.x < -Math.PI) A.pitch.x += Math.PI * 2
+      while (A.pitch.x > Math.PI) A.pitch.x -= Math.PI * 2
+      A.pitch.step(tPitch, p.state === 'ground' ? 220 : 120, 0.8, dt)
+      A.roll.step(tRoll, 120, 0.75, dt)
+    }
+    this.bankY += (tBank - this.bankY) * damp(8, dt)
     this.open += (tOpen - this.open) * damp(12, dt)
     this.spread += (tSpread - this.spread) * damp(9, dt)
-    // a mid-air flip: one full forward somersault
-    const flip = p.flipTime > 0 ? -(1 - p.flipTime / 0.55) * Math.PI * 2 : 0
     // an acrobatic trick on top of the pose: a whole turn about one axis, eased in and out
     let tx = 0, ty = 0, tz = 0
-    if (this.trick && (p.state === 'ground' || p.state === 'grapple')) this.trick = null
     if (this.trick) {
       const tr = this.trick
       tr.t += dt
@@ -321,9 +333,21 @@ export class WraithModel {
         this.trick = null
       }
     }
-    this.body.rotation.set(this.pitch + flip + tx, this.bankY + ty, this.rollZ + tz)
+    // leaning means tilting when upright, and turning about his own length when he's face down
+    const px = A.pitch.x, lean = A.roll.x
+    this.body.rotation.set(px + tx, this.bankY + ty + lean * Math.sin(px), lean * Math.cos(px) + tz)
+    // a hard landing drops him onto one knee
+    this.body.position.y = HIP - 0.12 * Math.min(1, A.slam * 5)
+    // on a wall his feet reach for it, so the body stands off a little
+    const onWall = p.state === 'wall' ? 1 : 0
+    const ox = onWall && !p.wall.up ? -0.24 * p.wall.side : 0, oz = onWall && p.wall.up ? 0.5 : 0
+    this.body.position.x += (ox - this.body.position.x) * damp(14, dt)
+    this.body.position.z += (oz - this.body.position.z) * damp(14, dt)
 
     this.mixer.update(dt)
+
+    // the airborne pose, over the clip
+    A.apply(this.body)
 
     // Glide pose on top of the clip: arms out along the wings, legs straight back.
     if (this.spread > 0.01) {
@@ -339,12 +363,27 @@ export class WraithModel {
     this.handOk = false
     if (grip && this.reach > 0.02) this.reachFor(grip, this.reach)
 
-    // Wings: folded down the back like a cloak -> spread wide.
+    // Wings: folded away under the cape -> spread wide.
     const o = this.open
     for (const w of this.wings) {
+      w.visible = o > 0.12
       w.rotation.set(0.12 * (1 - o), 0, -1.45 * (1 - o) * w.scale.x)
-      // folded: short and narrow, lying against the back like a cape; open: full blade
       w.children[0].scale.set(0.42 + 0.58 * o, 0.28 + 0.72 * o, 1)
     }
+    this.root.updateMatrixWorld(true)
+    this.cape.floor = 0.03 - ground
+    this.cape.update(dt, pos, p.vel)
+  }
+
+  // World positions of both hands, for the ribbons.
+  hands(out) {
+    out[0].setFromMatrixPosition(this.bones.hand_l.matrixWorld)
+    out[1].setFromMatrixPosition(this.bones.hand_r.matrixWorld)
+    return out
+  }
+
+  // Dropped from a great height and stuck the landing.
+  slam() {
+    this.actor.slam = 0.75
   }
 }

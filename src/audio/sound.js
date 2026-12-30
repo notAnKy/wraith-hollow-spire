@@ -267,6 +267,21 @@ export class Sound {
         this.noise({ dur: 0.1, type: 'lowpass', f0: 900, f1: 250, gain: 0.12 * k, brown: true })
         break
       }
+      case 'slam': // a deep drop stuck dead: one low blow, grit after it
+        this.thump({ f0: 95, f1: 30, dur: 0.45, gain: 0.75 })
+        this.noise({ dur: 0.35, type: 'lowpass', f0: 700, f1: 160, gain: 0.16, brown: true })
+        this.noise({ dur: 0.5, type: 'bandpass', f0: 1500, f1: 500, q: 0.8, gain: 0.025, delay: 0.08 })
+        break
+      case 'hop':
+        this.noise({ dur: 0.12, type: 'lowpass', f0: 500, f1: 900, gain: 0.05, attack: 0.02, brown: true })
+        break
+      case 'wall':
+        this.thump({ f0: 120, f1: 60, dur: 0.1, gain: 0.25 })
+        break
+      case 'wallkick':
+        this.thump({ f0: 135, f1: 55, dur: 0.16, gain: 0.32 })
+        this.noise({ dur: 0.25, type: 'lowpass', f0: 400, f1: 1200, gain: 0.07, attack: 0.03, brown: true })
+        break
       case 'roll':
         this.thump({ f0: 100, f1: 42, dur: 0.22, gain: 0.45 })
         this.noise({ dur: 0.4, type: 'bandpass', f0: 700, f1: 300, q: 0.7, gain: 0.07, attack: 0.03 })

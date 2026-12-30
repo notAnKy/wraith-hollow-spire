@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { key, moveKeys, onLayout } from './ui/keys.js'
 
 const _p = new THREE.Vector3()
-const LABEL = { ground: 'ground', air: 'falling', glide: 'gliding', grapple: 'grapple' }
+const LABEL = { ground: 'ground', air: 'falling', glide: 'gliding', grapple: 'grapple', wall: 'wall run' }
 
 export class Hud {
   constructor() {

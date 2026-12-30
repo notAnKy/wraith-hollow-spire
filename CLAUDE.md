@@ -1,0 +1,87 @@
+# Wraith: Hollow Spire
+
+A third-person grapple, swing and glide game in the browser. Three.js r187 (WebGPURenderer, TSL shaders), Vite, plain JavaScript modules. No framework, no test runner.
+
+Read [DESIGN.md](DESIGN.md) for what the game should look and feel like. This file is about working on the code.
+
+## Commands
+
+```
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # to dist/
+npm run preview  # serve dist/
+```
+
+Every push to `main` deploys to https://wraith-hollow-spire.vercel.app/.
+
+## Rules
+
+- **Commits and pushes are the owner's.** Prepare the change and hand over the commands. Never add AI attribution or co-authors to commits, pull requests or files.
+- **Everything is original.** No existing characters, logos, cities or names, in the game or in its text.
+- **One drawn look.** Flat colour bands, ink outlines, halftone. Nothing photoreal, no stock-looking 3D.
+- **Nothing may block the view.** Speed lines and trails stay thin and short. Sounds stay quiet and natural: no harsh synths.
+- **Works on ZQSD and WASD.** Read physical keys (`e.code`); show labels through `src/ui/keys.js`.
+- **Smooth beats pretty.** Measure before and after any visual change.
+- **Test on both kinds of graphics card**, integrated (Intel) and dedicated (NVIDIA), before calling a visual change done. They round numbers differently: flashing windows once shipped because only Intel was checked.
+
+## Where things are
+
+| Path | What it does |
+|---|---|
+| `src/main.js` | Loading, the frame loop, settings, and what each player event triggers (sound, camera, effects) |
+| `src/move/player.js` | All movement. **Every number that changes the feel is in `TUNE` at the top** |
+| `src/move/swing.js` | The swing rope and how grips are chosen |
+| `src/hero/actor.js` | How he carries himself: picks and blends poses, leans, somersaults, lands |
+| `src/hero/poses.js` | The poses, as directions per limb |
+| `src/hero/cape.js` | Cape cloth, 99 points on the processor |
+| `src/hero/wraith.js` | The model, its clips, the wings |
+| `src/core/camera.js` | Follow camera: collision, shoulder, field of view, roll |
+| `src/render/ink.js` | The light every surface shares: moon, sky, the 8 nearest neon lights |
+| `src/render/shade.js` | The moon's shadows, baked once at load |
+| `src/render/still.js` | Skips per-frame checks on things that never move |
+| `src/render/merge.js`, `chunks.js` | Merge static props, split big batches into tiles, swap far cars and trees |
+| `src/render/city-materials.js` | Building, street and park shaders |
+| `src/render/pipeline.js` | Quality presets and the final image: ink edges, bloom, halftone, grain, speed lines |
+| `src/render/fx.js` | Shock rings, dust, hand trails |
+| `src/render/sky.js` | Sky, moon, clouds, fog colour |
+| `src/world/course.js` | Builds the city: blocks, boxes for collision, everything added to the scene |
+| `src/audio/sound.js` | Every sound, made in code |
+
+The world is the same on every load (seeded random). Collision is axis-aligned boxes in `world.boxes`. Physics steps at 120 Hz; yaw 0 looks down -Z; 1 unit is 1 m.
+
+## Things that bite
+
+- **Per-object values in shaders need `flatAttribute`** (`src/render/flat.js`), not `attribute`, when they feed a hash. Interpolation noise gets multiplied by 43758 and the result flickers on NVIDIA.
+- **`still()` is a promise.** A mesh marked still may never move or change its material or geometry afterwards. Any uniform its material reads that does change must be in the shared group (`.setGroup(renderGroup)`), as in `ink.js`. Batches from `chunked()` are marked for you.
+- **`noMerge`**: set `material.userData.noMerge = true` if the shader uses `instanceIndex`.
+- **Shadows are baked.** `bakeShade(boxes)` runs once. If the moon (`MOON` in `shade.js`) or a building moves, bake again.
+- **TSL names collide with ours.** Some variable names have broken shaders here (`dd`, `crown`, `shutter`, `slats`, `cap`). If a shader fails for no clear reason, rename.
+- **`still.js` patches `renderer._nodes.needsRefresh`**, a private part of Three.js. Check it after upgrading `three`. If it goes missing the game still runs, only slower.
+
+## Performance
+
+The processor is the bottleneck, not the graphics card, and draw calls are what cost. Before adding meshes, ask if they can be merged, instanced or marked still.
+
+Measured with everything drawn at 1582×804 on an RTX 3050 laptop, in ms per frame over four viewpoints:
+
+| | Before (Dec 2026) | Now |
+|---|---|---|
+| Medium | 17 to 25 | 9 to 14 |
+| High | 19 to 28 | 10 to 18 |
+
+On an Intel UHD at 1280×960: medium 24 to 32, high 42 to 45. The time spent on the processor fell from 13–23 to 5–13.
+
+To measure from the browser console, `window.__wraith` exposes the player, camera, renderer, world and `frame(t)`. Two traps when stepping frames by hand after `renderer.setAnimationLoop(null)`:
+
+- Call `renderer._nodes.nodeFrame.update()` before each `frame(t)`. Otherwise the scene is only drawn once per browser frame and the numbers look far too good.
+- Read the canvas in the same tick as the frame, or it comes back black.
+
+A hidden tab gets no animation frames, so loading appears to hang there.
+
+## Before handing over a change
+
+1. `npm run build` passes and the console is clean.
+2. Swing down an avenue, run along a wall, dive off the Spire, land hard. Look at it, don't assume.
+3. Compare the frame time with the version before.
+4. Update `README.md` if controls changed and `DESIGN.md` if the feel or look did.

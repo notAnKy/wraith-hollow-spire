@@ -5,6 +5,8 @@ import { buildCourse } from './world/course.js'
 import { inkScene } from './render/ink.js'
 import { Player, TUNE } from './move/player.js'
 import { Hud } from './hud.js'
+import { Fx } from './render/fx.js'
+import { letStillThingsBe } from './render/still.js'
 import { makeRenderer, makePipeline, QUALITY } from './render/pipeline.js'
 import { loadEnvironment, loadModels, loadHero, MODELS } from './render/textures.js'
 import { makeLoading } from './ui/loading.js'
@@ -19,6 +21,7 @@ const loading = makeLoading()
 loading.stage('WAKING THE GRAPHICS CARD', 0, 0.03)
 
 const renderer = await makeRenderer(canvas)
+letStillThingsBe(renderer)
 // The canvas always runs at the screen's native resolution (crisp HUD and edges);
 // only the 3D scene's internal resolution changes, and FSR 1 upscales it.
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
@@ -48,6 +51,8 @@ const world = buildCourse(scene, surfaces, environment, models, hero)
 const input = new Input(canvas)
 const rig = new CameraRig(camera, world)
 const player = new Player(scene, world, hero)
+const fx = new Fx(scene)
+const hands = [new THREE.Vector3(), new THREE.Vector3()]
 // redraw every lit surface in ink: one cheap banded light instead of physically based shading
 loading.stage('INKING THE STREETS', 0.52, 0.55)
 inkScene(scene)
@@ -110,7 +115,6 @@ function applySettings(s, changed) {
       preset = next
       if (changed) post = makePipeline(renderer, scene, camera, preset)
       sceneScale = preset.maxScale
-      world.lights.setCount(preset.lights)
     }
   }
   world.setRain(s.rain === 'on')
@@ -191,6 +195,7 @@ addEventListener('resize', resize)
 resize()
 
 const STEP = 1 / 120
+const calm = () => settings.motion === 'on'
 const _fwd = new THREE.Vector3()
 const _look = new THREE.Vector3()
 let acc = 0
@@ -235,8 +240,17 @@ function handleEvents() {
       case 'launch': rig.kick(0.4); break
       case 'perfect': rig.kick(0.6); rig.punch(9); hud.flash('PERFECT'); break
       case 'boost': rig.kick(0.5); rig.punch(6); break
-      case 'roll': rig.kick(0.5); break
-      case 'land': rig.kick(Math.min(0.5, e.v * 0.025)); break
+      case 'roll': rig.kick(0.5); fx.ring(player.pos, 3 + e.v * 0.1, 0.35); fx.dust(player.pos, 8, 0.9, player.vel.clone().setY(0).multiplyScalar(0.15)); break
+      case 'land': rig.kick(Math.min(0.5, e.v * 0.025)); if (e.v > 8) fx.dust(player.pos, 5, 0.6); break
+      case 'slam':
+        rig.kick(1.15)
+        rig.punch(8)
+        fx.ring(player.pos, 9, 0.5)
+        fx.dust(player.pos, 14, 1.5)
+        break
+      case 'hop': fx.dust(player.pos, 4, 0.45); break
+      case 'wall': rig.kick(0.3); fx.dust(player.pos, 5, 0.6); break
+      case 'wallkick': rig.kick(0.4); rig.punch(5); fx.dust(player.pos, 7, 0.9); break
       case 'bonk': rig.kick(0.9); break
       case 'bounce': rig.kick(Math.min(0.7, e.v * 0.03)); break
       case 'flip': rig.kick(0.25); break
@@ -282,11 +296,20 @@ function frame(now) {
   player.render(dt, state === 'playing' ? acc / STEP : 1)
   if (state === 'menu') flyover(time)
   else rig.follow(dt, player, player.renderPos)
+  const quick = player.vel.length()
+  fx.update(dt, camera, player.model.hands(hands), state === 'playing' && player.state !== 'ground' && !calm() ? Math.min(1, Math.max(0, (quick - 24) / 14)) : 0)
   world.update(camera.position, time, player.vel, state === 'menu' ? camera.position : player.renderPos)
   hud.update(dt, player, camera)
   payTricks()
   // footsteps at the pace of the stride; the wind and the city every frame
   const ground = Math.hypot(player.vel.x, player.vel.z)
+  if (state === 'playing' && player.state === 'wall') {
+    stepIn -= dt * 6.5
+    if (stepIn <= 0) {
+      stepIn = 1
+      sound.step(1.1)
+    }
+  }
   if (state === 'playing' && player.state === 'ground' && ground > 1.5 && !player.perched) {
     stepIn -= (dt * ground) / (ground > 9 ? 2.4 : 1.5)
     if (stepIn <= 0) {

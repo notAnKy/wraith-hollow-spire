@@ -9,6 +9,10 @@ const _back = new THREE.Vector3()
 const _look = new THREE.Vector3()
 const _rope = new THREE.Vector3()
 const _lead = new THREE.Vector3()
+const _step = new THREE.Vector3()
+const UP = new THREE.Vector3(0, 1, 0)
+const GAP = 0.3 // the camera keeps this far from every wall
+const SHOULDER = 0.7
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -32,6 +36,9 @@ export class CameraRig {
     this.idle = 0 // seconds since the mouse last moved
     this.punchFov = 0
     this.colDist = 6
+    this.plunge = 0 // 0..1, how deep in a dive
+    this.clock = 0
+    this.shoulder = SHOULDER // metres to the right of his head
   }
 
   look(input, dt) {
@@ -73,7 +80,11 @@ export class CameraRig {
 
   follow(dt, player, pos) {
     const speed = player.vel.length()
-    const flying = player.state === 'air' || player.state === 'grapple'
+    // a long plunge: the camera closes in, opens the lens and gets buffeted a little
+    const plunge = player.state === 'air' ? clamp((-player.vel.y - 26) / 22, 0, 1) : 0
+    this.plunge += (plunge - this.plunge) * damp(3, dt)
+    this.clock += dt
+    const flying = player.state === 'air' || player.state === 'grapple' || player.state === 'wall'
     // lead the hero a little along his velocity, so speed reads as going somewhere
     _lead.copy(player.vel).multiplyScalar(flying ? 0.05 : 0)
     if (_lead.length() > 2.5) _lead.setLength(2.5)
@@ -89,7 +100,7 @@ export class CameraRig {
     // Dropping, hands off the mouse: the view tips down to watch the city come up at you.
     if (player.state === 'air' && player.vel.y < -9 && this.idle > 0.25) {
       const k = clamp((-player.vel.y - 9) / 18, 0, 1)
-      const want = -0.35 - 0.62 * k
+      const want = -0.35 - 0.48 * k
       if (this.pitch > want) this.pitch += (want - this.pitch) * damp(2.4, dt) * k
     }
     if (flying && hs > 12 && this.idle > 0.45) {
@@ -101,16 +112,17 @@ export class CameraRig {
       this.focus.copy(_target)
       this.snapped = true
     } else {
-      this.focus.lerp(_target, damp(16, dt))
+      this.focus.lerp(_target, damp(16 + speed * 0.45 + this.plunge * 45, dt)) // a fast fall must not leave the view behind
     }
+
 
     // close, over the shoulder; only a little further back at speed
     const base = player.perched ? 3.3 : 3.8
-    const wantDist = (base + clamp((speed - 8) * 0.05, 0, 1.8)) * this.distScale
+    const wantDist = (base + clamp((speed - 8) * 0.05, 0, 1.8) * (1 - this.plunge) - 1.0 * this.plunge) * this.distScale
     this.dist += (wantDist - this.dist) * damp(3, dt)
 
     // field of view: 66 at rest, up to +14 at top speed, plus a pulse on each catch (off with reduced motion)
-    const wantFov = 66 + (this.reduced ? 0 : clamp((speed - 8) * 0.42, 0, 14) + this.punchFov)
+    const wantFov = 66 + (this.reduced ? 0 : clamp((speed - 8) * 0.42, 0, 14) + this.punchFov + plunge * 3)
     this.punchFov *= Math.exp(-4 * dt)
     this.fov += (wantFov - this.fov) * damp(6, dt)
     if (Math.abs(this.camera.fov - this.fov) > 0.01) {
@@ -126,24 +138,48 @@ export class CameraRig {
       _rope.subVectors(grip, pos).normalize()
       wantRoll = clamp(_rope.dot(_right), -1, 1) * 0.2 * clamp(speed / 30, 0, 1)
     }
+    if (player.state === 'wall' && !player.wall.up) wantRoll = player.wall.side * 0.13
+    if (player.state === 'air') wantRoll = -(player.steerX ?? 0) * 0.07 * clamp(speed / 25, 0, 1) + Math.sin(this.clock * 1.3) * 0.05 * this.plunge
     this.roll += (wantRoll - this.roll) * damp(5, dt)
 
     this.forward(_fwd)
     this.flatRight(_right)
-    _pivot.copy(this.focus).addScaledVector(_right, 0.7)
+    const r = this.dist + 2
+    const near = this.world.query ? this.world.query(pos.x - r, pos.z - r, pos.x + r, pos.z + r) : this.world.boxes
+    // metres free from a point along a direction, keeping GAP clear of the wall
+    const free = (from, dir, max) => {
+      const hit = raycast(near, from, dir, max + GAP)
+      return hit ? hit.t - GAP : max
+    }
+    // Start from his own head, which is never inside a wall, and only then step out: to the point the
+    // camera follows, across to the shoulder, and back. Along a wall it changes shoulder by itself.
+    _pivot.set(pos.x, pos.y + 1.55, pos.z)
+    _step.subVectors(this.focus, _pivot)
+    const lag = _step.length()
+    if (lag > 1e-3) _pivot.addScaledVector(_step.divideScalar(lag), Math.max(0, free(_pivot, _step, lag)))
+    const right = free(_pivot, _right, SHOULDER)
+    const left = free(_pivot, _step.copy(_right).negate(), SHOULDER)
+    const side = right > 0.45 || right >= left ? right : -left
+    this.shoulder += (side - this.shoulder) * damp(7, dt)
+    _pivot.addScaledVector(_right, clamp(this.shoulder, -left, right))
 
+    // walls behind: pull in fast, ease back out slowly (no popping)
     _back.copy(_fwd).negate()
-    // walls behind: only nearby boxes are tested; pull in fast, ease back out slowly (no popping)
-    const r = this.dist + 1
-    const near = this.world.query ? this.world.query(_pivot.x - r, _pivot.z - r, _pivot.x + r, _pivot.z + r) : this.world.boxes
-    const hit = raycast(near, _pivot, _back, this.dist + 0.3)
-    const want = hit ? Math.max(0.5, hit.t - 0.3) : this.dist
+    const want = Math.max(0.05, free(_pivot, _back, this.dist))
     this.colDist += (want - this.colDist) * (want < this.colDist ? damp(30, dt) : damp(3.5, dt))
-    const d = Math.min(this.colDist, want < this.colDist ? want : this.colDist)
+    const d = Math.min(this.colDist, want)
+    // squeezed right up against him: look over his head instead of through it
+    const lift = clamp(1.7 - d, 0, 1.2)
+    if (lift > 0) _pivot.y += Math.max(0, free(_pivot, UP, lift))
 
     const cam = this.camera
     cam.position.copy(_pivot).addScaledVector(_back, d)
     if (this.reduced) this.shake = 0
+    else if (this.plunge > 0.01) {
+      const c = this.clock, a = 0.028 * this.plunge
+      cam.position.addScaledVector(_right, (Math.sin(c * 31) + Math.sin(c * 47)) * a)
+      cam.position.y += Math.sin(c * 39 + 1) * a
+    }
     if (this.shake > 0.001) {
       const s = this.shake * this.shake
       cam.position.x += (Math.random() - 0.5) * s

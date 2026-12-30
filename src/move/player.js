@@ -3,7 +3,7 @@ import { raycast } from '../world/collide.js'
 import { ISLAND, WATER } from '../world/extent.js'
 import { WraithModel } from '../hero/wraith.js'
 import { pickAnchor, attachSwing, stepSwing, releaseSwing, followSwing, occluded, SWING, groundBelow } from './swing.js'
-import { uv, smoothstep, length, uniform } from 'three/tsl'
+import { uv, smoothstep, length, uniform, positionGeometry, positionLocal, sin, cos, time, vec3 } from 'three/tsl'
 
 // ---- Tuning. Everything that changes the feel lives here. ----
 export const TUNE = {
@@ -12,7 +12,20 @@ export const TUNE = {
   walk: 7.5,
   sprint: 12.5,
   jump: 9.5,
-  airControl: 10,
+  airControl: 14,
+  hang: 0.72, // gravity at the very top of a jump: a beat of float before the drop
+  heavy: 1.12, // and once he's falling
+  terminal: 41, // the drag of the air levels a fall off here (a real v² drag, not a hard stop)
+  terminalTuck: 56, // looking down, head first: a plunge
+  terminalFlare: 21, // holding back: chest up, cape open, braking
+
+  wallUp: 15, // the most he can carry straight up a wall
+  wallTimeUp: 0.95,
+  wallTimeSide: 1.6, // seconds of running along one
+  wallKickOut: 9.5, // Space on the wall: out from it, and up
+  wallKickUp: 11.5,
+
+  hardLanding: 27, // coming down at least this fast: a slam (standing) or a long roll (moving)
 
   range: 160, // grapple reach
   aimCone: 0.42, // radians around the crosshair that count as "aiming at" a ledge
@@ -64,6 +77,7 @@ const _a = new THREE.Vector3()
 const _b = new THREE.Vector3()
 const _up = new THREE.Vector3(0, 1, 0)
 const _h = new THREE.Vector3()
+const _pre = new THREE.Vector3()
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 
@@ -99,8 +113,15 @@ export class Player {
     this.lastGrip = null
     this.model = new WraithModel(scene, hero)
 
-    const lineMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2438).multiplyScalar(4) })
-    this.line = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 6, 1).translate(0, 0.5, 0), lineMat)
+    // the line snakes as it flies out and snaps straight when it bites
+    const lineMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xff2438).multiplyScalar(4) })
+    this.ripple = uniform(0)
+    this.lineLen = uniform(1)
+    const along = positionGeometry.y
+    const wave = this.ripple.mul(sin(along.mul(Math.PI)))
+    const ph = along.mul(this.lineLen).mul(0.8).sub(time.mul(26))
+    lineMat.positionNode = positionLocal.add(vec3(sin(ph).mul(wave), 0, cos(ph.mul(0.83)).mul(wave)))
+    this.line = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 5, 48).translate(0, 0.5, 0), lineMat)
     this.line.visible = false
     this.line.frustumCulled = false
     scene.add(this.line)
@@ -130,6 +151,10 @@ export class Player {
     this.perched = false
     this.diving = false
     this.rollTime = 0
+    this.stun = 0
+    this.wall = null
+    this.wallCool = 0
+    this.jumpBuffer = 0
     this.coyote = 0
     this.grounded = true
     this.emit('reset')
@@ -146,7 +171,7 @@ export class Player {
   // Pick the ledge nearest the crosshair that Wraith can actually see.
   findTarget(camPos, camFwd) {
     const chest = this.chest(_c)
-    if (this.state === 'air' || this.state === 'glide') {
+    if (this.state === 'air' || this.state === 'glide' || this.state === 'wall') {
       this.pickTick = ((this.pickTick || 0) + 1) % 3
       if (this.pickTick === 0 || !this.target || !this.target.swing) this.swingFound = this.pickSwing(chest, camFwd)
       if (this.swingFound) return (this.target = this.swingFound)
@@ -244,6 +269,8 @@ export class Player {
     const mx = (input.isDown('KeyD') ? 1 : 0) - (input.isDown('KeyA') ? 1 : 0)
     const mz = (input.isDown('KeyW') ? 1 : 0) - (input.isDown('KeyS') ? 1 : 0)
     this.mz = mz
+    this.steerX = mx
+    this.jumpHeld = input.isDown('Space')
     cam.flatForward(_f)
     cam.flatRight(_r)
     _wish.set(0, 0, 0).addScaledVector(_f, mz).addScaledVector(_r, mx)
@@ -252,6 +279,11 @@ export class Player {
     this.boost = Math.min(2, this.boost + dt / TUNE.boostRecharge)
     const grap = input.wasPressed('KeyE', 'Mouse2')
     let jump = input.wasPressed('Space')
+    // Space just before touching down still jumps
+    this.jumpBuffer = jump && this.state === 'air' && this.vel.y < 0 ? 0.13 : Math.max(0, this.jumpBuffer - dt)
+    this.wallCool = Math.max(0, this.wallCool - dt)
+    this.tucking = this.state === 'air' && cam.pitch < -0.72 && mz >= 0
+    this.flaring = this.state === 'air' && mz < 0
     const boost = input.wasPressed('ShiftLeft', 'ShiftRight')
     const dive = input.isDown('KeyQ')
     this.flipTime = Math.max(0, (this.flipTime ?? 0) - dt)
@@ -358,6 +390,9 @@ export class Player {
       case 'air':
         this.stepAir(dt, jump, boost, dive, cam)
         break
+      case 'wall':
+        this.stepWall(dt, jump, cam)
+        break
       case 'glide':
         this.stepGlide(dt, mx, mz, jump, boost || input.wasPressed('KeyW'), dive, cam)
         break
@@ -387,8 +422,12 @@ export class Player {
     const moving = _wish.lengthSq() > 0.01
     if (this.perched && moving) this.perched = false
     this.rollTime = Math.max(0, this.rollTime - dt)
+    this.stun = Math.max(0, this.stun - dt)
     const sp = input.isDown('ShiftLeft', 'ShiftRight') ? TUNE.sprint : TUNE.walk
-    const a = this.rollTime > 0 ? 2 : moving ? 11 : 14
+    // speed he landed with runs off over a few strides instead of vanishing
+    const fast = Math.hypot(this.vel.x, this.vel.z) > sp + 0.5
+    const a = this.stun > 0 ? 18 : this.rollTime > 0 ? 1.4 : moving ? (fast ? 2.6 : 11) : fast ? 6 : 14
+    if (this.stun > 0) _wish.set(0, 0, 0)
     const k = 1 - Math.exp(-a * dt)
     this.vel.x += (_wish.x * sp - this.vel.x) * k
     this.vel.z += (_wish.z * sp - this.vel.z) * k
@@ -402,6 +441,8 @@ export class Player {
         this.emit('launch')
       } else {
         this.vel.y = TUNE.jump
+        this.hop = true
+        this.emit('hop')
       }
       this.perched = false
       this.state = 'air'
@@ -413,7 +454,9 @@ export class Player {
       this.state = 'air'
       this.coyote = 0.12
     }
+    const was = this.heading
     this.faceVelocity(dt, 12)
+    this.turning = (this.turning ?? 0) + (wrap(this.heading - was) / dt - (this.turning ?? 0)) * (1 - Math.exp(-10 * dt))
   }
 
   // ---------------- falling ----------------
@@ -422,6 +465,7 @@ export class Player {
     if (jump) {
       if (this.coyote > 0) {
         this.vel.y = TUNE.jump
+        this.hop = true
         this.coyote = 0
       } else {
         this.enterGlide(cam)
@@ -434,24 +478,124 @@ export class Player {
     }
     if (boost) this.doBoost(cam)
 
+    // steering: slow, he picks up speed any way he likes; fast, the same push turns him and the speed stays
     const h0 = Math.hypot(this.vel.x, this.vel.z)
-    this.vel.x += _wish.x * TUNE.airControl * dt
-    this.vel.z += _wish.z * TUNE.airControl * dt
+    const push = TUNE.airControl * (h0 < 9 ? 1.5 : 1) * dt
+    this.vel.x += _wish.x * push
+    this.vel.z += _wish.z * push
     const h1 = Math.hypot(this.vel.x, this.vel.z)
     const cap = Math.max(h0, 9)
     if (h1 > cap) {
       this.vel.x *= cap / h1
       this.vel.z *= cap / h1
     }
-    this.vel.y = Math.max(this.vel.y - TUNE.gravity * dt, -45)
-    // the air pushes back hard past ~32 m/s: nothing outside a dive stays that fast for long
-    const sp = this.vel.length()
+    // light at the top of the arc, heavy on the way down; letting go of Space early cuts a jump short
+    const vy = this.vel.y
+    if (vy < 0) this.hop = false
+    const g = TUNE.gravity * (vy > 6 ? 1 : vy > -3 ? TUNE.hang : TUNE.heavy) * (this.hop && vy > 3 && !this.jumpHeld ? 1.9 : 1)
+    // the air pushes back with the square of his speed, by how much of him it meets
+    const vt = this.flaring ? TUNE.terminalFlare : this.tucking ? TUNE.terminalTuck : TUNE.terminal
+    this.vel.y -= g * dt
+    if (vy < 0) this.vel.y += Math.min(90, TUNE.gravity * TUNE.heavy * (vy / vt) * (vy / vt)) * dt
+    // level flight past what flow allows bleeds off
     const airCap = this.flowCap() - 2
-    if (sp > airCap) this.vel.multiplyScalar(Math.exp(-0.06 * (sp - airCap) * dt))
+    if (h1 > airCap) {
+      const k = Math.exp(-0.06 * (h1 - airCap) * dt)
+      this.vel.x *= k
+      this.vel.z *= k
+    }
 
+    _pre.copy(this.vel)
+    this.wallHit = null
     this.move(dt)
     if (this.grounded) this.land()
+    else if (this.wallHit && this.mz > 0 && this.wallCool === 0) this.startWall(_pre)
     this.faceVelocity(dt, 5)
+  }
+
+  // ---------------- running on walls ----------------
+  // Hold forward into a wall and he runs on it: straight up if he met it head on, along it if he came
+  // in at a slant. Space kicks off; E swings off; reaching the top carries him over.
+  startWall(v) {
+    const { nx, nz, box } = this.wallHit
+    const into = -(v.x * nx + v.z * nz)
+    const tx = -nz, tz = nx
+    const along = v.x * tx + v.z * tz
+    if (into < 2.5 || box.max[1] < this.pos.y + 3 || this.pos.y - groundBelow(this.world, this.pos.x, this.pos.y + 0.3, this.pos.z) < 0.8) return
+    const up = into > Math.abs(along) * 1.05
+    this.wall = { nx, nz, up, t: 0, side: 1, step: 0 }
+    if (up) this.vel.set(-nx * 2, clamp(into * 0.55 + Math.max(0, v.y) * 0.6 + 6, 10, TUNE.wallUp), -nz * 2)
+    else {
+      const s = Math.sign(along) * clamp(Math.hypot(along, into) * 0.97, 11, this.flowCap())
+      this.vel.set(tx * s - nx * 2, clamp(v.y * 0.25 + 5.5, 3.5, 8), tz * s - nz * 2)
+      // is the wall on his right (+1) or his left (-1)?
+      this.wall.side = Math.sign(-nx * (-tz * s) + -nz * (tx * s)) || 1
+    }
+    this.state = 'wall'
+    this.coyote = 0
+    this.flow = Math.min(1, this.flow + 0.05)
+    this.emit('wall')
+  }
+
+  leaveWall(cool) {
+    this.state = 'air'
+    this.wall = null
+    this.wallCool = cool
+    this.hop = false
+  }
+
+  stepWall(dt, jump, cam) {
+    const w = this.wall
+    w.t += dt
+    if (jump) {
+      cam.flatForward(_f)
+      // out from the wall, up, and toward where he's looking (never back into it)
+      const into = Math.min(0, _f.x * w.nx + _f.z * w.nz)
+      const keep = w.up ? 0 : 0.85
+      this.vel.set(
+        this.vel.x * keep + w.nx * TUNE.wallKickOut + (_f.x - w.nx * into) * 5,
+        TUNE.wallKickUp,
+        this.vel.z * keep + w.nz * TUNE.wallKickOut + (_f.z - w.nz * into) * 5,
+      )
+      this.leaveWall(0.3)
+      this.flow = Math.min(1, this.flow + 0.08)
+      this.emit('wallkick')
+      return
+    }
+    if (this.mz <= 0 || w.t > (w.up ? TUNE.wallTimeUp : TUNE.wallTimeSide)) {
+      this.vel.x += w.nx * 4
+      this.vel.z += w.nz * 4
+      this.leaveWall(0.45)
+      return
+    }
+    // the climb runs out of puff; along the wall he sags slowly
+    this.vel.y -= (w.up ? 11 : 6.5) * dt
+    this.vel.x += (-w.nx * 2 - w.nx * (this.vel.x * w.nx + this.vel.z * w.nz)) * Math.min(1, 20 * dt)
+    this.vel.z += (-w.nz * 2 - w.nz * (this.vel.x * w.nx + this.vel.z * w.nz)) * Math.min(1, 20 * dt)
+    this.wallHit = null
+    const vy = this.vel.y
+    this.move(dt)
+    if (this.grounded) {
+      // over the lip and running, or back down on the street
+      this.wall = null
+      this.land()
+      if (vy > 2) {
+        this.vel.x = -w.nx * 7
+        this.vel.z = -w.nz * 7
+      }
+      return
+    }
+    if (w.up) this.heading = wrap(this.heading + wrap(Math.atan2(w.nx, w.nz) - this.heading) * (1 - Math.exp(-14 * dt)))
+    else this.faceVelocity(dt, 14)
+    if (!this.wallHit) {
+      w.off = (w.off ?? 0) + dt
+      if (w.off > 0.07) {
+        // ran out of wall: over the top with a vault, or off the corner with all his speed
+        if (w.up) this.vel.set(-w.nx * 7, 8, -w.nz * 7)
+        this.leaveWall(0.2)
+        if (w.up) this.emit('launch')
+      }
+    } else w.off = 0
   }
 
   // ---------------- glide ----------------
@@ -708,8 +852,25 @@ export class Player {
       this.vel.set(0, 0, 0)
       this.rollTime = 0
       this.emit('perch')
-    } else if (impact > 17 || h > 15) {
+    } else if (this.jumpBuffer > 0) {
+      // Space on the way in: straight back up, speed kept
+      this.jumpBuffer = 0
+      this.vel.y = TUNE.jump
+      this.hop = true
+      this.state = 'air'
+      this.emit('hop')
+    } else if (impact > TUNE.hardLanding && _wish.lengthSq() < 0.01 && h < 12) {
+      // a long drop with nowhere to run to: one knee, one fist, and the street feels it
+      this.vel.set(0, 0, 0)
+      this.stun = 0.5
+      this.rollTime = 0
+      this.model.slam()
+      this.emit('slam', impact)
+    } else if (impact > 15 || h > 15) {
+      // rolling turns part of the drop into speed along the ground
       this.rollTime = 0.5
+      const run = Math.min(16, Math.max(h, impact * 0.42))
+      if (_wish.lengthSq() > 0.01) this.vel.set(_wish.x * run, 0, _wish.z * run)
       this.emit('roll', impact)
     } else {
       this.emit('land', impact)
@@ -803,8 +964,9 @@ export class Player {
       const dir = d !== 0 ? Math.sign(d) : Math.sign((b.min[a] + b.max[a]) / 2 - p.getComponent(a))
       p.setComponent(a, dir > 0 ? b.min[a] - RAD - 1e-4 : b.max[a] + RAD + 1e-4)
       const va = this.vel.getComponent(a)
+      this.wallHit = { nx: a === 0 ? -dir : 0, nz: a === 2 ? -dir : 0, box: b }
       // smack into a wall fast while flying or swinging and you bounce off it
-      const flying = this.state === 'air' || (this.state === 'grapple' && this.grapple && this.grapple.mode === 'swing')
+      const flying = (this.state === 'air' && !(this.mz > 0 && this.wallCool === 0)) || (this.state === 'grapple' && this.grapple && this.grapple.mode === 'swing')
       if (flying && Math.abs(va) > 6) {
         // slide along it and push off: the speed along the wall is kept
         this.vel.setComponent(a, -Math.sign(va) * Math.min(5, Math.abs(va) * 0.18))
@@ -819,9 +981,9 @@ export class Player {
   // ---------------- drawing ----------------
   render(dt, alpha) {
     this.renderPos.lerpVectors(this.prev, this.pos, alpha)
-    this.model.update(dt, this, this.renderPos)
     const gy = groundBelow(this.world, this.renderPos.x, this.renderPos.y + 0.3, this.renderPos.z)
     const hgt = this.renderPos.y - gy
+    this.model.update(dt, this, this.renderPos, hgt)
     this.blob.position.set(this.renderPos.x, gy + 0.04, this.renderPos.z)
     this.blob.scale.setScalar(Math.max(0.5, 1 - hgt / 30))
     this.blobFade.value = 0.65 * Math.max(0, 1 - hgt / 25)
@@ -841,5 +1003,8 @@ export class Player {
     this.line.position.copy(_a)
     this.line.quaternion.setFromUnitVectors(_up, _b)
     this.line.scale.set(1, len, 1)
+    this.lineLen.value = len
+    const want = g.phase === 'fire' ? Math.min(0.9, 0.12 + len * 0.02) : 0
+    this.ripple.value += (want - this.ripple.value) * (1 - Math.exp(-(want ? 40 : 14) * dt))
   }
 }
