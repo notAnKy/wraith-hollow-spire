@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { key, moveKeys, onLayout } from './ui/keys.js'
+import { btn, key, moveKeys, onLayout, padKind } from './ui/keys.js'
 
 const _p = new THREE.Vector3()
 const LABEL = { ground: 'ground', air: 'falling', glide: 'gliding', grapple: 'grapple', wall: 'wall run' }
@@ -22,9 +22,17 @@ export class Hud {
     })
   }
 
-  // The key card: the few things you need while playing, printed for this keyboard (keys.js).
+  // The key card: the few things you need while playing, printed for this keyboard or gamepad (keys.js).
   renderHelp() {
-    const rows = [
+    const pad = padKind()
+    const rows = pad ? [
+      ['L STICK', 'move'],
+      [btn('swing'), 'swing · zip up'],
+      [btn('jump'), 'jump · wings'],
+      [btn('boost'), 'boost'],
+      [btn('dive'), 'dive'],
+      [btn('trick'), 'trick'],
+    ] : [
       [moveKeys(), 'move'],
       [key('KeyE'), 'swing · zip up'],
       ['SPACE', 'jump · wings'],
@@ -33,7 +41,7 @@ export class Hud {
       [key('KeyF'), 'trick'],
     ]
     this.help.innerHTML = rows.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('') +
-      `<span class="foot">${key('KeyH')} hide · ${key('KeyR')} back to the Spire · ESC pause</span>`
+      `<span class="foot">${pad ? `${btn('again')} back to the Spire · ${btn('pause')} pause` : `${key('KeyH')} hide · ${key('KeyR')} back to the Spire · ESC pause`}</span>`
   }
 
   flash(text) {

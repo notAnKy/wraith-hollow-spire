@@ -17,21 +17,23 @@ Swing, glide and dive through a neon-noir island city drawn like a comic book. A
 
 **Play it now: https://wraith-hollow-spire.vercel.app/**
 
-Best in Chrome or Edge on a computer with a mouse. If your laptop has two graphics cards, it runs best on the faster one.
+Best in Chrome or Edge on a computer, with a mouse or a gamepad. If your laptop has two graphics cards, it runs best on the faster one.
 
 ## Controls
 
-| Key | Action |
-|---|---|
-| Mouse | Look |
-| WASD / ZQSD | Move, steer in the air |
-| E / right mouse | In the air: hold to swing, let go to fly. On the ground: zip up to a ledge |
-| Space | Jump (hold for higher), open the wings, spring off the line, kick off a wall |
-| Shift | Boost in the air, sprint on foot |
-| Q / A | Dive with the wings open |
-| F | Trick |
-| R | Back to the Spire. In a race: start again |
-| Esc | Pause |
+| Keyboard and mouse | Gamepad (Xbox / PlayStation) | Action |
+|---|---|---|
+| Mouse | Right stick | Look |
+| WASD / ZQSD | Left stick | Move, steer in the air |
+| E / right mouse | RT / R2 | In the air: hold to swing, let go to fly. On the ground: zip up to a ledge |
+| Space | A / ✕ | Jump (hold for higher), open the wings, spring off the line, kick off a wall |
+| Shift | LT / L2 | Boost in the air, sprint on foot |
+| Q / A | B / ○ | Dive with the wings open |
+| F | X / □ | Trick |
+| R | View / Create | Back to the Spire. In a race: start again |
+| Esc | Menu / Options | Pause |
+
+Plug in a gamepad and press a button: the names on screen change to match it, and change back when you touch the keyboard. The menus work with it too. Look speed and vibration are in Settings.
 
 ### Moves
 

@@ -25,3 +25,19 @@ export const layout = () => (mode === 'auto' ? detected : mode)
 export const key = (code) => LAYOUTS[layout()][code] ?? code.replace('Key', '')
 export const moveKeys = () => key('KeyW') + key('KeyA') + key('KeyS') + key('KeyD')
 export const onLayout = (f) => listeners.push(f)
+
+// ---- gamepad ----
+// Which gamepad is in the player's hands (null: keyboard and mouse), and what is printed on it.
+const PADS = {
+  xbox: { jump: 'A', dive: 'B', trick: 'X', swing: 'RT', boost: 'LT', again: 'VIEW', pause: 'MENU' },
+  ps: { jump: '✕', dive: '○', trick: '□', swing: 'R2', boost: 'L2', again: 'CREATE', pause: 'OPTIONS' },
+  switch: { jump: 'B', dive: 'A', trick: 'Y', swing: 'ZR', boost: 'ZL', again: '−', pause: '+' },
+}
+let pad = null, lastPad = 'xbox'
+export const padKind = () => pad
+export const btn = (what) => PADS[lastPad][what]
+export function setPad(kind) {
+  pad = kind
+  if (kind) lastPad = kind
+  listeners.forEach((f) => f())
+}

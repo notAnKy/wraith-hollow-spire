@@ -1,9 +1,9 @@
-import { key } from './keys.js'
+import { btn, key, padKind } from './keys.js'
 import { ROUTES } from '../race/routes.js'
 import { clock, medalFor, MEDALS } from '../race/race.js'
 // The game's menus: main menu over a live city flyover, the pause menu, and settings that persist.
 
-const DEFAULTS = { quality: 'medium', rain: 'off', slip: 'on', invert: 'off', fps: 'on', sens: 1, keys: 'auto', volume: 0.8, cam: 1, assist: 1, motion: 'off' }
+const DEFAULTS = { quality: 'medium', rain: 'off', slip: 'on', invert: 'off', fps: 'on', sens: 1, keys: 'auto', volume: 0.8, cam: 1, assist: 1, motion: 'off', padSens: 1, rumble: 'on' }
 
 export function loadSettings() {
   try {
@@ -27,6 +27,8 @@ export class Menu {
     this.mode = 'loading'
     this.panel = null
     this.index = 0
+    this.row = 0 // the settings line a gamepad is on
+    this.shown = null // which controls page was picked by hand
 
     for (const nav of [this.main, this.pause, this.results]) {
       nav.querySelectorAll('button').forEach((b) => {
@@ -35,7 +37,7 @@ export class Menu {
       })
     }
     // settings chips and slider
-    this.el.querySelectorAll('.chips').forEach((chips) => {
+    this.el.querySelectorAll('.chips[data-set]').forEach((chips) => {
       chips.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => this.set(chips.dataset.set, b.dataset.v)))
     })
     for (const slider of this.el.querySelectorAll('input[type=range][data-set]')) {
@@ -68,6 +70,70 @@ export class Menu {
       } else return
       e.preventDefault()
     })
+  }
+
+  // The menu on a gamepad: up, down, left, right, ok, back, start. True if something moved or was chosen.
+  pad(what) {
+    if (this.mode === 'hidden' || this.mode === 'loading') return false
+    if (what === 'start') return this.mode === 'pause' ? (this.act('resume'), true) : false
+    const step = what === 'down' ? 1 : what === 'up' ? -1 : 0
+    if (this.panel === 'races') {
+      const n = ROUTES.length
+      if (step) this.pickCard((this.card + step + n) % n)
+      else if (what === 'ok') this.cb.onRace(ROUTES[this.card].id)
+      else if (what === 'back') this.openPanel(this.mode === 'result' ? 'result' : null)
+      else return false
+      return true
+    }
+    if (this.panel === 'settings') {
+      const rows = this.rows()
+      if (step) this.pickRow((this.row + step + rows.length) % rows.length)
+      else if (what === 'back') this.openPanel(this.mode === 'result' ? 'result' : null)
+      else return this.turn(rows[this.row], what === 'left' ? -1 : 1, what === 'ok')
+      return true
+    }
+    if (this.panel === 'controls' && (what === 'left' || what === 'right')) {
+      this.showControls(what === 'left' ? 'keyboard' : 'gamepad')
+      return true
+    }
+    const n = this.buttons().length
+    if (step) this.focus((this.index + step + n) % n)
+    else if (what === 'ok') this.act(this.buttons()[this.index].dataset.act)
+    else if (what === 'back') {
+      if (this.mode === 'result') this.panel === 'result' ? this.act('free') : this.openPanel('result')
+      else if (this.panel) this.openPanel(null)
+      else if (this.mode === 'pause') this.act('resume')
+      else return false
+    } else return false
+    return true
+  }
+
+  rows() {
+    return [...document.querySelectorAll('#panel-settings .row')]
+  }
+
+  pickRow(i) {
+    this.row = i
+    this.rows().forEach((r, k) => r.classList.toggle('on', k === i && !!padKind()))
+    if (padKind()) this.rows()[i].scrollIntoView({ block: 'nearest' })
+  }
+
+  // one step along a settings line; round: past the last choice, start again (the A button)
+  turn(row, by, round) {
+    const chips = row.querySelector('.chips'), slider = row.querySelector('input')
+    if (chips) {
+      const all = [...chips.querySelectorAll('button')].map((b) => b.dataset.v)
+      const at = all.indexOf(this.settings[chips.dataset.set])
+      const to = round ? (at + 1) % all.length : Math.min(all.length - 1, Math.max(0, at + by))
+      if (to === at) return false
+      this.set(chips.dataset.set, all[to])
+      return true
+    }
+    if (round) return false
+    const min = +slider.min, max = +slider.max
+    const v = Math.min(max, Math.max(min, this.settings[slider.dataset.set] + by * Math.max(+slider.step, (max - min) / 20)))
+    this.set(slider.dataset.set, +v.toFixed(2))
+    return true
   }
 
   activeList() {
@@ -157,6 +223,8 @@ export class Menu {
   openPanel(name) {
     this.panel = name
     for (const [key, id] of Object.entries(this.panels)) document.getElementById(id).hidden = key !== name
+    if (name === 'settings') this.pickRow(0)
+    if (name === 'controls') this.showControls(padKind() ? 'gamepad' : 'keyboard')
   }
 
   act(what) {
@@ -178,17 +246,38 @@ export class Menu {
   }
 
   refresh() {
-    this.el.querySelectorAll('.chips').forEach((chips) => {
+    document.querySelectorAll('#controlTabs button').forEach((b) => (b.onclick ??= () => this.showControls(b.dataset.v)))
+    this.el.querySelectorAll('.chips[data-set]').forEach((chips) => {
       const v = this.settings[chips.dataset.set]
       chips.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v))
     })
     for (const slider of this.el.querySelectorAll('input[type=range][data-set]')) slider.value = this.settings[slider.dataset.set]
   }
 
-  // the controls page, with the labels printed on this keyboard (AZERTY shows ZQSD)
+  showControls(which) {
+    this.shown = which
+    this.fillControls()
+  }
+
+  // the controls page, with the labels printed on this keyboard (AZERTY shows ZQSD) or gamepad
   fillControls() {
     const k = (code) => key(code)
-    const rows = [
+    const pad = (this.shown ?? 'keyboard') === 'gamepad'
+    document.querySelectorAll('#controlTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === (pad ? 'gamepad' : 'keyboard')))
+    const rows = pad ? [
+      ['RIGHT STICK', 'Look around'],
+      ['LEFT STICK', 'Move · steer the glide'],
+      [btn('swing'), 'In the air: hold to swing, let go on the upswing to fly. On the ground: zip up to the ledge you aim at'],
+      [btn('jump'), 'Jump, hold for higher · open and close the wings · spring off the swing line or a wall'],
+      [btn('boost'), 'Boost in the air and gliding · hold to sprint on foot'],
+      [btn('dive'), 'Dive'],
+      [btn('trick'), 'Trick'],
+      ['STICK INTO A WALL', 'Run up it, or along it at an angle'],
+      ['LOOK DOWN FALLING', 'Plunge head first, faster'],
+      ['STICK BACK', 'Falling: brake. Gliding: pull up, trade speed for height'],
+      [btn('again'), 'Back to the Spire · in a race: start again'],
+      [btn('pause'), 'Pause'],
+    ] : [
       ['MOUSE', 'Look around'],
       [k('KeyW') + k('KeyA') + k('KeyS') + k('KeyD'), 'Move · steer the glide'],
       [k('KeyE') + ' / RIGHT MOUSE', 'In the air: hold to swing, let go on the upswing to fly. On the ground: zip up to the ledge you aim at'],

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Input } from './core/input.js'
+import { Gamepad } from './core/gamepad.js'
 import { CameraRig } from './core/camera.js'
 import { buildCourse } from './world/course.js'
 import { inkScene } from './render/ink.js'
@@ -11,7 +12,7 @@ import { makeRenderer, makePipeline, QUALITY } from './render/pipeline.js'
 import { loadAssets } from './render/assets.js'
 import { makeLoading } from './ui/loading.js'
 import { Sound } from './audio/sound.js'
-import { detectLayout, setLayout, onLayout } from './ui/keys.js'
+import { btn, detectLayout, padKind, setLayout, setPad, onLayout } from './ui/keys.js'
 import { paintSurfaces } from './render/painter.js'
 import { Menu, loadSettings } from './ui/menu.js'
 import { RaceHud } from './ui/racehud.js'
@@ -73,6 +74,7 @@ const race = new Race(scene, world, hero, player, combo, {
     raceHud.gate(delta, how)
     if (how === 'miss') return sound.play('noboost')
     rig.punch(how === 'bullseye' ? 8 : 5)
+    pad.rumble(0.15, how === 'bullseye' ? 0.8 : 0.5, 110)
     sound.play('gate', i / Math.max(1, n - 1))
   },
   finish: (r) => {
@@ -126,6 +128,30 @@ function payTricks() {
 }
 rig.yaw = world.spawnYaw
 
+// ---- gamepad ----
+const pad = new Gamepad(input, {
+  device: (kind) => {
+    setPad(kind)
+    document.body.classList.toggle('pad', !!kind) // no mouse pointer over the game
+    if (kind) wake()
+  },
+  menu: (what) => {
+    wake()
+    if (menu.pad(what)) what === 'ok' || what === 'back' ? sound.uiSelect() : sound.uiTick()
+    // some browsers do not count a gamepad button as permission to play sound
+    if (what === 'ok' && state === 'playing') setTimeout(() => sound.ctx?.state === 'suspended' && hud.flash('CLICK ONCE FOR SOUND'), 900)
+  },
+  pause: () => pause(),
+  lost: () => state === 'playing' && pause(), // unplugged, or its battery died
+})
+// what each moment feels like in the hands: deep motor, light motor, milliseconds
+const FEEL = { catch: [0.25, 0.35, 90], perfect: [0.45, 0.8, 170], release: [0, 0.25, 60], launch: [0.4, 0.5, 130], boost: [0.35, 0.6, 160], wall: [0.2, 0.3, 70], wallkick: [0.4, 0.4, 100], bonk: [0.8, 0.5, 180], roll: [0.5, 0.3, 200], splash: [0.7, 0.4, 260], slam: [1, 0.9, 380] }
+function feel(e) {
+  if (e.type === 'land') {
+    if (e.v > 8) pad.rumble(Math.min(0.7, e.v * 0.025), 0.2, 120)
+  } else if (FEEL[e.type]) pad.rumble(...FEEL[e.type])
+}
+
 // ---- settings ----
 const settings = loadSettings()
 const PRESETS = ['low', 'medium', 'high']
@@ -155,6 +181,8 @@ function applySettings(s, changed) {
   setLayout(s.keys)
   rig.sens = 0.0022 * s.sens
   rig.distScale = s.cam ?? 1
+  rig.padSens = s.padSens ?? 1
+  pad.vibrate = s.rumble !== 'off'
   // assist: wall push, arc straightening and street centring all scale with it; reduced motion
   // turns off shake, roll, FOV kicks, the colour split and the speed lines
   player.assist = s.assist ?? 1
@@ -169,7 +197,13 @@ applySettings(settings)
 // ---- game states: menu (city flyover), playing, paused ----
 let state = 'menu'
 // the browser may refuse the lock (clicked too soon after Esc, or inside a frame): not an error
-const lockMouse = () => canvas.requestPointerLock?.()?.catch?.(() => {})
+// (a gamepad needs no mouse, and the browser would refuse it anyway)
+const lockMouse = () => pad.using || canvas.requestPointerLock?.()?.catch?.(() => {})
+function pause() {
+  state = 'paused' // before the mouse is let go, so that doesn't read as a second pause
+  document.exitPointerLock?.()
+  menu.showPause(race.active)
+}
 const menu = new Menu({
   settings,
   onApply: applySettings,
@@ -227,7 +261,13 @@ function showResult() {
 menu.fillRaces((r) => race.bestOf(r))
 // key labels follow the keyboard: the controls page and the in-game card redraw when it changes
 menu.fillControls()
-onLayout(() => menu.fillControls())
+const hint = document.getElementById('hint'), hintKeys = hint.innerHTML
+onLayout(() => {
+  menu.fillControls()
+  const kind = padKind()
+  hint.innerHTML = kind ? `D-PAD CHOOSE &nbsp;·&nbsp; ${btn('jump')} SELECT &nbsp;·&nbsp; ${btn('dive')} BACK` : hintKeys
+  if (menu.panel === 'settings') menu.pickRow(menu.row)
+})
 detectLayout()
 document.addEventListener('pointerlockchange', () => {
   // Esc releases the mouse: that's the pause button
@@ -290,6 +330,7 @@ function governResolution(dt) {
 function handleEvents() {
   for (const e of player.events) {
     sound.play(e.type, e.v)
+    feel(e)
     combo.event(e)
     // acrobatics: a perfect release always throws one, a good release now and then, a launch often
     const TRICKS = ['frontflip', 'backflip', 'corkscrew', 'twist']
@@ -343,6 +384,7 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.1)
   last = now
   const time = now / 1000
+  pad.poll(dt, state === 'playing')
 
   if (state === 'playing') {
     rig.look(input, dt)
@@ -455,4 +497,4 @@ await loading.finish()
 menu.ready()
 
 // Handy in the browser console while tuning: __wraith.TUNE.pullMax = 45
-window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, race, combo, startRace, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }
+window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, race, combo, pad, startRace, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }

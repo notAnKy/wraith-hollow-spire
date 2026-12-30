@@ -274,15 +274,25 @@ export class Player {
       return
     }
 
-    const mx = (input.isDown('KeyD') ? 1 : 0) - (input.isDown('KeyA') ? 1 : 0)
-    const mz = (input.isDown('KeyW') ? 1 : 0) - (input.isDown('KeyS') ? 1 : 0)
+    let mx = (input.isDown('KeyD') ? 1 : 0) - (input.isDown('KeyA') ? 1 : 0)
+    let mz = (input.isDown('KeyW') ? 1 : 0) - (input.isDown('KeyS') ? 1 : 0)
+    // The stick steers by how far it leans. Forward and back are also commands (run up the wall,
+    // brake, thrust), so those take a clear push: a thumb is never exactly sideways.
+    const stick = !mx && !mz && (input.moveX !== 0 || input.moveY !== 0)
+    let along = mz
+    if (stick) {
+      mx = input.moveX
+      along = input.moveY
+      mz = along > 0.3 ? 1 : along < -0.5 ? -1 : 0
+    }
     this.mz = mz
     this.steerX = mx
     this.jumpHeld = input.isDown('Space')
     cam.flatForward(_f)
     cam.flatRight(_r)
-    _wish.set(0, 0, 0).addScaledVector(_f, mz).addScaledVector(_r, mx)
+    _wish.set(0, 0, 0).addScaledVector(_f, along).addScaledVector(_r, mx)
     if (_wish.lengthSq() > 1) _wish.normalize()
+    this.lean = stick ? _wish.length() : 1 // how hard he is being steered
 
     this.boost = Math.min(2, this.boost + (dt / TUNE.boostRecharge) * (1 + 1.5 * (this.heat ?? 0)))
     const grap = input.wasPressed('KeyE', 'Mouse2')
@@ -758,7 +768,7 @@ export class Player {
     const steering = _wish.lengthSq() > 0.01
     if (steering) {
       _h.copy(_wish).normalize()
-      steer = 1
+      steer = this.lean
     } else cam.flatForward(_h)
     const assist = this.assist ?? 1
     // façades beside you push you gently away before you touch them

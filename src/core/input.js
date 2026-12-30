@@ -1,4 +1,4 @@
-// Keyboard + mouse state. "pressed" edges survive until a physics step consumes them,
+// Keyboard + mouse state, and what a gamepad adds to it (gamepad.js). "pressed" edges survive until a physics step consumes them,
 // so a quick tap is never lost between fixed steps.
 const BLOCK = new Set(['Space', 'KeyQ', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 const MOUSE = ['Mouse0', 'Mouse1', 'Mouse2']
@@ -11,6 +11,9 @@ export class Input {
     this.mouseDX = 0
     this.mouseDY = 0
     this.locked = false
+    this.pad = new Set() // keys held through the gamepad's buttons
+    this.moveX = this.moveY = 0 // left stick, -1..1, forward and right positive
+    this.lookX = this.lookY = 0 // right stick, right and down positive
 
     addEventListener('keydown', (e) => {
       if (BLOCK.has(e.code)) e.preventDefault()
@@ -44,7 +47,7 @@ export class Input {
   }
 
   isDown(...codes) {
-    for (const c of codes) if (this.down.has(c)) return true
+    for (const c of codes) if (this.down.has(c) || this.pad.has(c)) return true
     return false
   }
 

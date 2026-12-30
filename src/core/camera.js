@@ -31,6 +31,7 @@ export class CameraRig {
     this.roll = 0
     this.shake = 0
     this.sens = 0.0022
+    this.padSens = 1
     this.focus = new THREE.Vector3()
     this.snapped = false
     this.idle = 0 // seconds since the mouse last moved
@@ -48,8 +49,13 @@ export class CameraRig {
     const ky = (input.isDown('ArrowUp') ? 1 : 0) - (input.isDown('ArrowDown') ? 1 : 0)
     this.yaw += kx * 2.4 * dt
     this.pitch += ky * 1.6 * dt
+    const sx = input.lookX, sy = input.lookY
+    if (sx || sy) {
+      this.yaw -= sx * 3.4 * this.padSens * dt
+      this.pitch -= sy * 2.3 * this.padSens * (this.invertY ? -1 : 1) * dt
+    }
     this.pitch = clamp(this.pitch, -1.35, 1.2)
-    this.idle = input.mouseDX || input.mouseDY || kx || ky ? 0 : this.idle + dt
+    this.idle = input.mouseDX || input.mouseDY || kx || ky || sx || sy ? 0 : this.idle + dt
   }
 
   // a brief widening of the view: a release, a boost

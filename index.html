@@ -129,9 +129,12 @@
       .row { display: flex; align-items: center; justify-content: space-between; padding: 11px 0; border-bottom: 2px dashed rgba(11, 7, 16, 0.25);
         font-size: 17px; font-weight: 700; letter-spacing: 0.08em; }
       .chips { display: flex; gap: 0; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
-      .chips button { all: unset; cursor: pointer; padding: 5px 13px 4px; font-size: 14px; font-weight: 700; letter-spacing: 0.12em; background: var(--paper); }
+      .chips button { all: unset; cursor: pointer; padding: 5px 13px 4px; font-size: 14px; font-weight: 700; letter-spacing: 0.12em; color: var(--ink); background: var(--paper); }
       .chips button + button { border-left: 3px solid var(--ink); }
       .chips button.on { background: var(--red); color: var(--paper); }
+      .row.on { background: var(--ink); color: var(--paper); margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
+      .tabs { width: max-content; margin: 0 0 16px; }
+      body.pad canvas#game, body.pad #menu { cursor: none; }
       .row input[type=range] { width: 190px; accent-color: #ff2438; }
       .keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; font-size: 15px; font-weight: 600; letter-spacing: 0.04em; }
       .keys b { background: var(--ink); color: var(--paper); padding: 3px 9px 2px; font-family: Impact, 'Bahnschrift', sans-serif; font-weight: 400; letter-spacing: 0.06em; justify-self: start; }
@@ -223,6 +226,11 @@
         .logo { font-size: clamp(64px, 13vh, 112px); }
         .tag { margin: 18px 0 min(26px, 3vh) 8px; }
         .list { gap: min(11px, 1.4vh); }
+        #panel-settings .row { padding: min(11px, 0.95vh) 0; font-size: min(17px, 2.1vh); }
+        #panel-settings .row.on { padding-left: 14px; padding-right: 14px; }
+        #panel-settings .chips button { padding: min(5px, 0.5vh) 13px min(4px, 0.4vh); font-size: min(14px, 1.8vh); }
+        #panel-settings { padding-bottom: min(26px, 2vh); }
+        #keys { gap: min(10px, 1vh) 20px; font-size: min(15px, 2vh); }
         .list button { font-size: min(27px, 3.5vh); padding: min(8px, 0.9vh) 24px min(7px, 0.8vh); }
       }
       @keyframes drop { from { opacity: 0; transform: translate(-30px, -6px) rotate(-4deg); } }
@@ -304,16 +312,19 @@
         <div class="row"><span>RAIN</span><span class="chips" data-set="rain"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row"><span>COLOUR SPLIT AT SPEED</span><span class="chips" data-set="slip"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row"><span>KEYBOARD</span><span class="chips" data-set="keys"><button data-v="auto">AUTO</button><button data-v="qwerty">QWERTY</button><button data-v="azerty">AZERTY</button></span></div>
-        <div class="row"><span>INVERT MOUSE Y</span><span class="chips" data-set="invert"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
+        <div class="row"><span>INVERT LOOK Y</span><span class="chips" data-set="invert"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row"><span>SHOW FPS</span><span class="chips" data-set="fps"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row"><span>VOLUME · M MUTES</span><input type="range" min="0" max="1" step="0.05" data-set="volume" /></div>
         <div class="row"><span>SWING ASSIST</span><input type="range" min="0" max="1" step="0.1" data-set="assist" /></div>
         <div class="row"><span>REDUCED MOTION</span><span class="chips" data-set="motion"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row"><span>CAMERA DISTANCE</span><input type="range" min="0.7" max="1.8" step="0.05" data-set="cam" /></div>
         <div class="row"><span>MOUSE SENSITIVITY</span><input type="range" min="0.3" max="2.5" step="0.05" data-set="sens" /></div>
+        <div class="row"><span>GAMEPAD LOOK SPEED</span><input type="range" min="0.3" max="2.5" step="0.05" data-set="padSens" /></div>
+        <div class="row"><span>GAMEPAD VIBRATION</span><span class="chips" data-set="rumble"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
       </section>
       <section class="panel" id="panel-controls" hidden>
         <h3>CONTROLS</h3>
+        <div class="chips tabs" id="controlTabs"><button data-v="keyboard">KEYBOARD</button><button data-v="gamepad">GAMEPAD</button></div>
         <div class="keys" id="keys"></div>
       </section>
       <section class="panel" id="panel-credits" hidden>
