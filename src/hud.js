@@ -12,7 +12,6 @@ export class Hud {
     this.state = this.el('state')
     this.marker = this.el('marker')
     this.flashEl = this.el('flash')
-    this.vignette = this.el('vignette')
     this.help = this.el('help')
     this.pips = [...document.querySelectorAll('.pip i')]
     this.flashTimer = 0
@@ -54,7 +53,6 @@ export class Hud {
     else if (player.grapple && (player.grapple.queued || player.grapple.held)) label = 'launch ready'
     this.state.textContent = label
     this.pips.forEach((pip, i) => (pip.style.width = `${Math.min(1, Math.max(0, player.boost - i)) * 100}%`))
-    this.vignette.style.opacity = Math.min(1, Math.max(0, (v - 14) / 30)).toFixed(3)
 
     const t = player.grapple ? null : player.target
     if (t) {

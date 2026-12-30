@@ -130,13 +130,20 @@ export function makePipeline(renderer, scene, camera, preset) {
   const dash = step(fract(rr.mul(2.6).add(pick.mul(7.0)).sub(time.mul(3.5))), 0.28)
   const streak = step(0.95, pick).mul(step(across, 0.2)).mul(dash).mul(smoothstep(0.42, 0.7, rr)).mul(float(1).sub(smoothstep(0.92, 1.08, rr)))
   const lines = streak.mul(smoothstep(0.22, 0.65, speed)).mul(linesOn).mul(0.38)
-  const finished = vec4(toned.mul(mix(float(0.7), float(1), vignette)).mul(grain.mul(0.015).add(1.0)).add(vec3(0.92, 0.88, 1.0).mul(lines)), 1)
+  // at speed the edges close in on the view (in here rather than as a page element: the browser stalled
+  // for a moment the first time it had to draw one that size)
+  const rush = uniform(0)
+  const close = clamp(length(screenUV.sub(0.5)).mul(1.4142).sub(0.45).div(0.55), 0.0, 1.0).mul(0.85).mul(rush)
+  const open = float(1).sub(close)
+  const edged = toned.mul(mix(float(0.7), float(1), vignette)).mul(open.pow(1.6)).add(vec3(0.016, 0.009, 0.034).mul(close))
+  const finished = vec4(edged.mul(grain.mul(0.015).add(1.0)).add(vec3(0.92, 0.88, 1.0).mul(lines).mul(open.pow(1.6))), 1)
 
   const pipeline = new THREE.RenderPipeline(renderer, finished)
   return {
     pipeline,
     update(v) {
       speed.value = Math.min(Math.max((v - 15) / 40, 0), 1)
+      rush.value = Math.min(Math.max((v - 14) / 30, 0), 1)
     },
     setLines(on) {
       linesOn.value = on ? 1 : 0
@@ -150,6 +157,11 @@ export function makePipeline(renderer, scene, camera, preset) {
     },
     render() {
       pipeline.render()
+    },
+    // builds the shaders of whatever is visible, for the very image the game draws into
+    // (renderer.compileAsync(scene) would build them for the bare canvas: other shaders, never used)
+    prepare() {
+      return scenePass.compileAsync(renderer)
     },
     dispose() {
       pipeline.dispose?.()

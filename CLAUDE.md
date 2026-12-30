@@ -61,6 +61,8 @@ The world is the same on every load (seeded random). Collision is axis-aligned b
 - **`still()` is a promise.** A mesh marked still may never move or change its material or geometry afterwards. Any uniform its material reads that does change must be in the shared group (`.setGroup(renderGroup)`), as in `ink.js`. Batches from `chunked()` are marked for you.
 - **The ghost reads a stand-in player.** If the hero model starts using a new field of `player`, add it to `Recorder` and `Ghost` in `ghost.js` too.
 - **After teleporting him**, use `player.place()`: it emits `reset`, which re-hangs the cape and turns the camera.
+- **First sight costs a pause.** A shader or shape the graphics card meets mid-game stalls it for 50 to 250 ms. The loading step in `main.js` therefore draws everything once, hidden and off-screen things included. Have new meshes in the scene before it runs, even if hidden. Shaders are built with `post.prepare()`, not `renderer.compileAsync(scene)`, which builds them for the wrong target.
+- **No large page elements over the game** that appear during play (gradients, blurs, blends): the browser stalls the first time it draws them. Put full-screen effects in `pipeline.js`.
 - **`noMerge`**: set `material.userData.noMerge = true` if the shader uses `instanceIndex`.
 - **Shadows are baked.** `bakeShade(boxes)` runs once. If the moon (`MOON` in `shade.js`) or a building moves, bake again.
 - **TSL names collide with ours.** Some variable names have broken shaders here (`dd`, `crown`, `shutter`, `slats`, `cap`). If a shader fails for no clear reason, rename.

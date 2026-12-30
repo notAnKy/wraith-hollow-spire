@@ -408,34 +408,47 @@ function frame(now) {
   post.render()
   governResolution(dt)
 }
-// Build the shaders before the first frame, without blocking the page (the old freeze on load).
-// Shaders are built in 16 batches: everything drawable is split into runs, and each pass shows only
-// one run to the compiler. Few enough pauses to be quick, short enough that the page never freezes.
+// Everything is built and drawn once behind the loading bar, so nothing is left to do mid-game.
+// Whatever a player sees for the first time otherwise costs a pause right then: its shaders are built
+// (a fifth of a second for the first puff of dust) and its shape is sent to the graphics card.
+// So hidden things are shown too, and nothing is skipped for being off screen.
+// In 16 batches: few enough pauses to be quick, short enough that the page never freezes.
 {
-  const leaves = []
-  race.showAll(true)
+  const leaves = [], groups = []
   scene.traverse((o) => {
     if (o.isMesh || o.isLine || o.isPoints || o.isSprite) leaves.push(o)
+    else if (!o.visible) groups.push(o)
   })
-  const was = leaves.map((o) => o.visible)
+  const was = leaves.map((o) => [o.visible, o.frustumCulled, o.count])
+  for (const g of groups) g.visible = true
+  for (const o of leaves) {
+    o.frustumCulled = false
+    if (o.count === 0) o.count = 1
+  }
   const BATCHES = 16
-  loading.stage('PREPARING SHADERS', 0.55, 0.86)
+  loading.stage('PREPARING SHADERS', 0.55, 0.9)
   for (let k = 0; k < BATCHES; k++) {
     const lo = Math.floor((k * leaves.length) / BATCHES), hi = Math.floor(((k + 1) * leaves.length) / BATCHES)
-    leaves.forEach((o, i) => (o.visible = was[i] && i >= lo && i < hi))
+    leaves.forEach((o, i) => (o.visible = i >= lo && i < hi))
     try {
-      await renderer.compileAsync(scene, camera)
+      await post.prepare()
+      post.update(60) // with the effects of speed on, so those are ready too
+      post.render()
     } catch (e) {
-      console.warn('compileAsync', e)
+      console.warn('preparing shaders', e)
     }
     loading.at((k + 1) / BATCHES, `PREPARING SHADERS · ${k + 1} / ${BATCHES}`)
     await new Promise((r) => setTimeout(r, 0))
   }
-  leaves.forEach((o, i) => (o.visible = was[i]))
+  leaves.forEach((o, i) => {
+    ;[o.visible, o.frustumCulled] = was[i]
+    if (was[i][2] === 0) o.count = 0
+  })
+  for (const g of groups) g.visible = false
 }
 // Draw a few frames behind the title screen (the post-processing builds on its first frame), and
 // only then open the menu: PLAY can never start on a black screen.
-loading.stage('DRAWING THE FIRST FRAME', 0.86, 0.995)
+loading.stage('DRAWING THE FIRST FRAME', 0.9, 0.995)
 let drawn = 0
 renderer.setAnimationLoop((now) => {
   frame(now)
