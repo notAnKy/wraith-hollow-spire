@@ -35,6 +35,13 @@ const PADS = {
 }
 let pad = null, lastPad = 'xbox'
 export const padKind = () => pad
+// playing with fingers: no keys to name
+let touching = false
+export const isTouch = () => touching
+export function setTouch(yes) {
+  touching = yes
+  listeners.forEach((f) => f())
+}
 export const btn = (what) => PADS[lastPad][what]
 export function setPad(kind) {
   pad = kind

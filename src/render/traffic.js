@@ -1,3 +1,4 @@
+import { phone } from '../core/device.js'
 import * as THREE from 'three/webgpu'
 import { N, HALF } from '../world/extent.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -275,6 +276,7 @@ export function buildTraffic(R) {
       for (const k in sets) {
         const st = sets[k]
         st.mesh.count = st.n
+        if (phone) st.mesh.visible = st.n > 0
         st.mesh.instanceMatrix.needsUpdate = true
         st.info.needsUpdate = true
       }

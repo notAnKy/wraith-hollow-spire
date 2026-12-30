@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { still } from './still.js'
+import { phone } from '../core/device.js'
 
 // Static props, merged. Everything that never moves (rooftop clutter, ledges, lamps, railings,
 // fire escapes, cranes, bridge parts) is collected here by material, then baked per map tile into
@@ -10,7 +11,8 @@ import { still } from './still.js'
 const pending = new Map()
 // flat colours of a far car's parts: lights, tail lights, underside, glass, tyres, chrome, plates, taxi sign
 const PART = [null, [0.7, 0.68, 0.6], [0.5, 0.03, 0.04], [0.05, 0.05, 0.05], [0.03, 0.04, 0.08], [0.03, 0.03, 0.03], [0.62, 0.62, 0.62], [0.7, 0.68, 0.58], [2.4, 1.5, 0.3]]
-const CELL = 128
+// a phone's processor is the bottleneck even more: four quarters of the city, a few more triangles, far fewer draws
+const CELL = phone ? 480 : 128
 
 // Queue instances of one shape for merging; returns an empty group in its place.
 export function addStatic(geo, material, matrices, colors, { castShadow = false, receiveShadow = false } = {}) {
@@ -113,8 +115,8 @@ export function flushStatic() {
 }
 
 // ---- parked cars and trees: detailed up close, one plain mesh per tile beyond ----
-const FAR_CELL = 64
-const FAR_DIST = 82
+const FAR_CELL = phone ? 128 : 64
+const FAR_DIST = phone ? 100 : 82
 const batches = []
 
 export function addFar(near, matrices, colors, farGeo, tint) {

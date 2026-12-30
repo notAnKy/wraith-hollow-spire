@@ -17,7 +17,7 @@ Swing, glide and dive through a neon-noir island city drawn like a comic book. A
 
 **Play it now: https://wraith-hollow-spire.vercel.app/**
 
-Best in Chrome or Edge on a computer, with a mouse or a gamepad. If your laptop has two graphics cards, it runs best on the faster one.
+Best in Chrome or Edge on a computer, with a mouse or a gamepad. It also runs on phones and tablets, with touch controls: hold the phone sideways. If your laptop has two graphics cards, it runs best on the faster one.
 
 ## Controls
 
@@ -34,6 +34,8 @@ Best in Chrome or Edge on a computer, with a mouse or a gamepad. If your laptop 
 | Esc | Menu / Options | Pause |
 
 Plug in a gamepad and press a button: the names on screen change to match it, and change back when you touch the keyboard. The menus work with it too. Look speed and vibration are in Settings.
+
+**On a phone:** put your left thumb down anywhere on the left and push to move (push far to run). Drag with your right thumb to look. The buttons are SWING, JUMP, BOOST, DIVE and TRICK; SWING becomes ZIP on the ground, and JUMP opens the wings in the air. You can keep dragging to look while you hold SWING.
 
 ### Moves
 

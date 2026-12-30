@@ -1,3 +1,4 @@
+import { phone } from '../core/device.js'
 import * as THREE from 'three/webgpu'
 import { facadeOf } from '../world/facade.js'
 import { N, REACH } from '../world/extent.js'
@@ -41,6 +42,10 @@ function pick(root, keep, anchor) {
 const drawSets = []
 function instance(group, kit, placements, { cap = 40, radius = 90, shadows = false } = {}) {
   if (!placements.length) return
+  if (phone) {
+    cap = Math.ceil(cap / 3)
+    radius *= 0.6
+  }
   const m = new THREE.Matrix4()
   const q = new THREE.Quaternion()
   const up = new THREE.Vector3(0, 1, 0)
@@ -72,6 +77,7 @@ function updateDrawSets(camPos) {
     for (const mesh of set.meshes) {
       near.forEach((idx, k) => mesh.setMatrixAt(k, set.mats[idx]))
       mesh.count = near.length
+      if (phone) mesh.visible = near.length > 0
       mesh.instanceMatrix.needsUpdate = true
     }
   }

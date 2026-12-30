@@ -55,6 +55,7 @@ export class Gamepad {
     // back to the keyboard and mouse the moment they are used
     addEventListener('keydown', () => this.using && this.drop())
     addEventListener('mousedown', () => this.using && this.drop())
+    addEventListener('pointerdown', (e) => e.pointerType !== 'mouse' && this.using && this.drop(), true) // before touch.js hears it
     addEventListener('mousemove', (e) => {
       if (!this.using || this.held.size) return
       this.mouse += Math.abs(e.movementX) + Math.abs(e.movementY)

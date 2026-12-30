@@ -19,6 +19,10 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const damp = (k, dt) => 1 - Math.exp(-k * dt)
 
 // Third-person orbit camera. Yaw 0 looks down -Z.
+// A phone held upright: open the view from top to bottom until its narrow side shows enough.
+const NARROW = 0.5 // tangent of half the least width: about 53 degrees across
+export const tall = (fov, aspect) => (aspect >= 1 ? fov : Math.max(fov, 2 * THREE.MathUtils.RAD2DEG * Math.atan(Math.min(1.25, NARROW / aspect))))
+
 export class CameraRig {
   constructor(camera, world) {
     this.camera = camera
@@ -131,8 +135,9 @@ export class CameraRig {
     const wantFov = 66 + (this.reduced ? 0 : clamp((speed - 8) * 0.42, 0, 14) + this.punchFov + plunge * 3)
     this.punchFov *= Math.exp(-4 * dt)
     this.fov += (wantFov - this.fov) * damp(6, dt)
-    if (Math.abs(this.camera.fov - this.fov) > 0.01) {
-      this.camera.fov = this.fov
+    const fov = tall(this.fov, this.camera.aspect)
+    if (Math.abs(this.camera.fov - fov) > 0.01) {
+      this.camera.fov = fov
       this.camera.updateProjectionMatrix()
     }
 

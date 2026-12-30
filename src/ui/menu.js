@@ -1,9 +1,12 @@
-import { btn, key, padKind } from './keys.js'
+import { btn, isTouch, key, padKind } from './keys.js'
+import { phone } from '../core/device.js'
 import { ROUTES } from '../race/routes.js'
 import { clock, medalFor, MEDALS } from '../race/race.js'
 // The game's menus: main menu over a live city flyover, the pause menu, and settings that persist.
 
 const DEFAULTS = { quality: 'medium', rain: 'off', slip: 'on', invert: 'off', fps: 'on', sens: 1, keys: 'auto', volume: 0.8, cam: 1, assist: 1, motion: 'off', padSens: 1, rumble: 'on' }
+// a phone starts light, with a clean screen; everything can still be turned up
+if (phone) Object.assign(DEFAULTS, { quality: 'low', fps: 'off' })
 
 export function loadSettings() {
   try {
@@ -42,6 +45,16 @@ export class Menu {
     })
     for (const slider of this.el.querySelectorAll('input[type=range][data-set]')) {
       slider.addEventListener('input', () => this.set(slider.dataset.set, parseFloat(slider.value)))
+    }
+    // on a phone a panel covers the list, so it needs its own way out
+    for (const [name, id] of Object.entries(this.panels)) {
+      if (name === 'result') continue
+      const b = document.createElement('button')
+      b.className = 'close'
+      b.textContent = '✕'
+      b.setAttribute('aria-label', 'Close')
+      b.addEventListener('click', () => this.openPanel(this.mode === 'result' ? 'result' : null))
+      document.getElementById(id).prepend(b)
     }
     this.refresh()
 
@@ -93,7 +106,8 @@ export class Menu {
       return true
     }
     if (this.panel === 'controls' && (what === 'left' || what === 'right')) {
-      this.showControls(what === 'left' ? 'keyboard' : 'gamepad')
+      const pages = ['keyboard', 'gamepad', 'touch'], at = pages.indexOf(this.shown)
+      this.showControls(pages[Math.min(2, Math.max(0, at + (what === 'left' ? -1 : 1)))])
       return true
     }
     const n = this.buttons().length
@@ -109,7 +123,7 @@ export class Menu {
   }
 
   rows() {
-    return [...document.querySelectorAll('#panel-settings .row')]
+    return [...document.querySelectorAll('#panel-settings .row')].filter((r) => r.offsetParent)
   }
 
   pickRow(i) {
@@ -145,7 +159,7 @@ export class Menu {
   }
 
   open(mode) {
-    this.mode = mode
+    this.mode = this.el.dataset.mode = mode
     this.el.classList.remove('hidden')
     document.body.classList.add('in-menu')
     for (const nav of [this.main, this.pause, this.results]) nav.hidden = nav !== this.activeList()
@@ -224,7 +238,7 @@ export class Menu {
     this.panel = name
     for (const [key, id] of Object.entries(this.panels)) document.getElementById(id).hidden = key !== name
     if (name === 'settings') this.pickRow(0)
-    if (name === 'controls') this.showControls(padKind() ? 'gamepad' : 'keyboard')
+    if (name === 'controls') this.showControls(padKind() ? 'gamepad' : isTouch() ? 'touch' : 'keyboard')
   }
 
   act(what) {
@@ -262,9 +276,21 @@ export class Menu {
   // the controls page, with the labels printed on this keyboard (AZERTY shows ZQSD) or gamepad
   fillControls() {
     const k = (code) => key(code)
-    const pad = (this.shown ?? 'keyboard') === 'gamepad'
-    document.querySelectorAll('#controlTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === (pad ? 'gamepad' : 'keyboard')))
-    const rows = pad ? [
+    const page = this.shown ?? 'keyboard'
+    document.querySelectorAll('#controlTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === page))
+    const rows = page === 'touch' ? [
+      ['LEFT THUMB', 'Put it down anywhere on the left and push: move, steer the glide. Push far to run'],
+      ['RIGHT THUMB', 'Drag to look around. Dragging on a button works too'],
+      ['SWING', 'In the air: hold to swing, let go on the upswing to fly'],
+      ['ZIP', 'The same button on the ground: zip up to the ledge you aim at'],
+      ['JUMP', 'Hold for higher. In the air it opens and folds the wings'],
+      ['BOOST', 'A burst of speed in the air and gliding'],
+      ['DIVE', 'Dive with the wings open'],
+      ['TRICK', 'A trick in the air'],
+      ['INTO A WALL', 'Push the stick at it: run up it, or along it at an angle'],
+      ['LOOK DOWN FALLING', 'Plunge head first, faster'],
+      ['PULL BACK', 'Falling: brake. Gliding: pull up, trade speed for height'],
+    ] : page === 'gamepad' ? [
       ['RIGHT STICK', 'Look around'],
       ['LEFT STICK', 'Move · steer the glide'],
       [btn('swing'), 'In the air: hold to swing, let go on the upswing to fly. On the ground: zip up to the ledge you aim at'],

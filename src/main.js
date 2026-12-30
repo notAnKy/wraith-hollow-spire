@@ -1,7 +1,10 @@
 import * as THREE from 'three/webgpu'
 import { Input } from './core/input.js'
 import { Gamepad } from './core/gamepad.js'
-import { CameraRig } from './core/camera.js'
+import { Touch } from './core/touch.js'
+import { phone } from './core/device.js'
+import { hideFar } from './render/chunks.js'
+import { CameraRig, tall } from './core/camera.js'
 import { buildCourse } from './world/course.js'
 import { inkScene } from './render/ink.js'
 import { Player, TUNE } from './move/player.js'
@@ -12,7 +15,7 @@ import { makeRenderer, makePipeline, QUALITY } from './render/pipeline.js'
 import { loadAssets } from './render/assets.js'
 import { makeLoading } from './ui/loading.js'
 import { Sound } from './audio/sound.js'
-import { btn, detectLayout, padKind, setLayout, setPad, onLayout } from './ui/keys.js'
+import { btn, detectLayout, padKind, setLayout, setPad, setTouch, onLayout } from './ui/keys.js'
 import { paintSurfaces } from './render/painter.js'
 import { Menu, loadSettings } from './ui/menu.js'
 import { RaceHud } from './ui/racehud.js'
@@ -95,6 +98,7 @@ const hud = new Hud()
 const sound = new Sound()
 const wake = () => sound.start()
 addEventListener('pointerdown', wake)
+for (const type of ['pointerup', 'touchend']) addEventListener(type, wake) // iPhones only count the finger leaving
 addEventListener('keydown', wake)
 addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') hud.flash(sound.toggleMute() ? 'MUTED' : 'SOUND ON')
@@ -128,9 +132,21 @@ function payTricks() {
 }
 rig.yaw = world.spawnYaw
 
+// ---- touch ----
+const touch = new Touch(input, {
+  device: (yes) => {
+    document.body.classList.toggle('touch', yes)
+    setTouch(yes)
+  },
+  pause: () => state === 'playing' && pause(),
+})
+// a page in the background keeps playing its sound: hush until the next tap
+document.addEventListener('visibilitychange', () => document.hidden && touch.using && sound.ctx?.suspend())
+
 // ---- gamepad ----
 const pad = new Gamepad(input, {
   device: (kind) => {
+    if (kind) touch.use(false)
     setPad(kind)
     document.body.classList.toggle('pad', !!kind) // no mouse pointer over the game
     if (kind) wake()
@@ -148,8 +164,14 @@ const pad = new Gamepad(input, {
 const FEEL = { catch: [0.25, 0.35, 90], perfect: [0.45, 0.8, 170], release: [0, 0.25, 60], launch: [0.4, 0.5, 130], boost: [0.35, 0.6, 160], wall: [0.2, 0.3, 70], wallkick: [0.4, 0.4, 100], bonk: [0.8, 0.5, 180], roll: [0.5, 0.3, 200], splash: [0.7, 0.4, 260], slam: [1, 0.9, 380] }
 function feel(e) {
   if (e.type === 'land') {
-    if (e.v > 8) pad.rumble(Math.min(0.7, e.v * 0.025), 0.2, 120)
-  } else if (FEEL[e.type]) pad.rumble(...FEEL[e.type])
+    if (e.v > 8) {
+      pad.rumble(Math.min(0.7, e.v * 0.025), 0.2, 120)
+      touch.buzz(18)
+    }
+  } else if (FEEL[e.type]) {
+    pad.rumble(...FEEL[e.type])
+    touch.buzz(FEEL[e.type][2] * 0.2)
+  }
 }
 
 // ---- settings ----
@@ -182,7 +204,7 @@ function applySettings(s, changed) {
   rig.sens = 0.0022 * s.sens
   rig.distScale = s.cam ?? 1
   rig.padSens = s.padSens ?? 1
-  pad.vibrate = s.rumble !== 'off'
+  pad.vibrate = touch.vibrate = s.rumble !== 'off'
   // assist: wall push, arc straightening and street centring all scale with it; reduced motion
   // turns off shake, roll, FOV kicks, the colour split and the speed lines
   player.assist = s.assist ?? 1
@@ -190,15 +212,15 @@ function applySettings(s, changed) {
   post.setLines(s.motion !== 'on')
   if (s.motion === 'on') post.setSlip(false)
   fpsEl.style.display = qualityEl.style.display = s.fps === 'on' ? '' : 'none'
-  qualityEl.textContent = `GRAPHICS ${preset.label} · G`
+  qualityEl.textContent = `GRAPHICS ${preset.label}${phone ? '' : ' · G'}`
 }
 applySettings(settings)
 
 // ---- game states: menu (city flyover), playing, paused ----
 let state = 'menu'
 // the browser may refuse the lock (clicked too soon after Esc, or inside a frame): not an error
-// (a gamepad needs no mouse, and the browser would refuse it anyway)
-const lockMouse = () => pad.using || canvas.requestPointerLock?.()?.catch?.(() => {})
+// (a gamepad needs no mouse, and the browser would refuse it anyway; fingers get the whole screen instead)
+const lockMouse = () => (touch.using ? touch.fill() : pad.using || canvas.requestPointerLock?.()?.catch?.(() => {}))
 function pause() {
   state = 'paused' // before the mouse is let go, so that doesn't read as a second pause
   document.exitPointerLock?.()
@@ -265,7 +287,7 @@ const hint = document.getElementById('hint'), hintKeys = hint.innerHTML
 onLayout(() => {
   menu.fillControls()
   const kind = padKind()
-  hint.innerHTML = kind ? `D-PAD CHOOSE &nbsp;·&nbsp; ${btn('jump')} SELECT &nbsp;·&nbsp; ${btn('dive')} BACK` : hintKeys
+  hint.innerHTML = kind ? `<kbd>D-PAD</kbd><span>choose</span><kbd>${btn('jump')}</kbd><span>select</span><kbd>${btn('dive')}</kbd><span>back</span>` : hintKeys
   if (menu.panel === 'settings') menu.pickRow(menu.row)
 })
 detectLayout()
@@ -318,13 +340,34 @@ function governResolution(dt) {
   fpsFrames = 0
   fpsTime = 0
   let next = sceneScale
-  if (fps < 40) next = Math.max(0.85, sceneScale - 0.05) // never below 85%: lower the preset instead
+  if (phone) next = phoneScale(fps)
+  else if (fps < 40) next = Math.max(0.85, sceneScale - 0.05) // never below 85%: lower the preset instead
   else if (fps > 57) next = Math.min(preset.maxScale, sceneScale + 0.03)
   if (Math.abs(next - sceneScale) > 0.001) {
     sceneScale = next
     post.setScale(sceneScale)
   }
   fpsEl.textContent = `${fps.toFixed(0)} fps · 3D ${Math.round(sceneScale * 100)}% · ${BACKEND}`
+}
+
+// A phone has no lower preset to go to, and a small dense screen that hides a lot: go down to 55%, then
+// once more by drawing the whole screen coarser. If all that gained nothing, pixels were never the
+// problem (a battery saver holding it at 30, say): put the sharp picture back and leave it.
+let fpsFirst = 0, given = false
+function phoneScale(fps) {
+  if (given || state !== 'playing' || fps >= 50) return !given && fps > 57 && !fpsFirst ? Math.min(preset.maxScale, sceneScale + 0.03) : sceneScale
+  fpsFirst ||= fps
+  if (sceneScale > 0.56) return Math.max(0.55, sceneScale - 0.1)
+  if (renderer.getPixelRatio() > 1.15) {
+    renderer.setPixelRatio(1.15)
+    resize()
+    return 0.75
+  }
+  given = true
+  if (fps > fpsFirst * 1.12) return sceneScale
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+  resize()
+  return preset.maxScale
 }
 
 function handleEvents() {
@@ -374,8 +417,9 @@ function flyover(time) {
   _look.set(20, 70, 30)
   camera.up.set(0, 1, 0)
   camera.lookAt(_look)
-  if (camera.fov !== 55) {
-    camera.fov = 55
+  const fov = tall(55, camera.aspect)
+  if (camera.fov !== fov) {
+    camera.fov = fov
     camera.updateProjectionMatrix()
   }
 }
@@ -385,6 +429,7 @@ function frame(now) {
   last = now
   const time = now / 1000
   pad.poll(dt, state === 'playing')
+  touch.update(state === 'playing', player)
 
   if (state === 'playing') {
     rig.look(input, dt)
@@ -417,6 +462,7 @@ function frame(now) {
   else rig.follow(dt, player, player.renderPos)
   const quick = player.vel.length()
   fx.update(dt, camera, player.model.hands(hands), state === 'playing' && player.state !== 'ground' && !calm() ? Math.min(1, Math.max(0, (quick - 24) / 14)) : 0)
+  if (phone) hideFar(camera.position)
   world.update(camera.position, time, player.vel, state === 'menu' ? camera.position : player.renderPos)
   hud.update(dt, player, camera)
   raceHud.update(race, combo, camera)
@@ -497,4 +543,4 @@ await loading.finish()
 menu.ready()
 
 // Handy in the browser console while tuning: __wraith.TUNE.pullMax = 45
-window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, race, combo, pad, startRace, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }
+window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, race, combo, pad, touch, startRace, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }

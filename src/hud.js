@@ -40,8 +40,10 @@ export class Hud {
       [key('KeyQ'), 'dive'],
       [key('KeyF'), 'trick'],
     ]
-    this.help.innerHTML = rows.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('') +
-      `<span class="foot">${pad ? `${btn('again')} back to the Spire · ${btn('pause')} pause` : `${key('KeyH')} hide · ${key('KeyR')} back to the Spire · ESC pause`}</span>`
+    const more = pad ? [[btn('again'), 'back to the Spire'], [btn('pause'), 'pause']]
+      : [[key('KeyR'), 'back to the Spire'], ['ESC', 'pause'], [key('KeyH'), 'hide this']]
+    const caps = (list) => list.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')
+    this.help.innerHTML = `${caps(rows)}<hr>${caps(more)}`
   }
 
   flash(text) {

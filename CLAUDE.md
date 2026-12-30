@@ -33,6 +33,7 @@ Every push to `main` deploys to https://wraith-hollow-spire.vercel.app/.
 | `src/render/assets.js`, `src/ui/loading.js` | The download; the loading bar and the time left |
 | `tools/pack-assets.py` | Packs the models and clips the game uses into `src/assets/` |
 | `src/core/input.js`, `src/core/gamepad.js` | Keyboard and mouse; the gamepad, which presses the same keys and adds two sticks |
+| `src/core/touch.js`, `src/core/device.js` | Touch controls; is this a phone |
 | `src/move/player.js` | All movement. **Every number that changes the feel is in `TUNE` at the top** |
 | `src/move/swing.js` | The swing rope and how grips are chosen |
 | `src/hero/actor.js` | How he carries himself: picks and blends poses, leans, somersaults, lands |
@@ -63,6 +64,8 @@ The world is the same on every load (seeded random). Collision is axis-aligned b
 - **Per-object values in shaders need `flatAttribute`** (`src/render/flat.js`), not `attribute`, when they feed a hash. Interpolation noise gets multiplied by 43758 and the result flickers on NVIDIA.
 - **`still()` is a promise.** A mesh marked still may never move or change its material or geometry afterwards. Any uniform its material reads that does change must be in the shared group (`.setGroup(renderGroup)`), as in `ink.js`. Batches from `chunked()` are marked for you.
 - **The gamepad goes through `Input`.** Its buttons are key codes in `input.pad` (`PLAY_KEYS`), kept apart from `input.down`, which is cleared when the mouse is let go. Ask `isDown` and `wasPressed`, never `down`. Playing on a gamepad has no mouse lock, so never treat "not locked" as paused. Menus get theirs through `Menu.pad()`: a new panel or setting must work there too. Names on screen come from `btn()` in `keys.js`.
+- **Phones.** `phone` (`device.js`) is decided once at load and only makes the drawing lighter: bigger merged tiles, thin far details hidden (`hideFar` in `chunks.js`), fewer people. Never branch on it in movement, collision or races, or times stop being comparable. `body.touch` is separate: it follows the last thing used and drives the layout. Add `?phone=1` to the address to get the phone version on a computer.
+- **Test real touch events.** Send them through the browser's debugging protocol (`Input.dispatchTouchEvent`; for `touchEnd`, list the finger being lifted), sideways and upright. Also try without WebGPU, and with WebGPU's optional features removed: some Android phones have only those.
 - **The ghost reads a stand-in player.** If the hero model starts using a new field of `player`, add it to `Recorder` and `Ghost` in `ghost.js` too.
 - **After teleporting him**, use `player.place()`: it emits `reset`, which re-hangs the cape and turns the camera.
 - **First sight costs a pause.** A shader or shape the graphics card meets mid-game stalls it for 50 to 250 ms. The loading step in `main.js` therefore draws everything once, hidden and off-screen things included. Have new meshes in the scene before it runs, even if hidden. Shaders are built with `post.prepare()`, not `renderer.compileAsync(scene)`, which builds them for the wrong target.

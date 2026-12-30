@@ -1,6 +1,27 @@
 import * as THREE from 'three/webgpu'
 import { addStatic, addFar } from './merge.js'
 import { still } from './still.js'
+import { phone } from '../core/device.js'
+
+// On a phone: tiles of thin things (railings, sills, pipes) are left out from where they would be
+// about a pixel thick. Checked a few times a second.
+const thin = []
+let beat = 0
+export function hideFar(cam) {
+  if (beat++ % 8) return
+  for (const t of thin) t.mesh.visible = t.at.distanceTo(cam) - t.r < t.far
+}
+// how thick the thickest of these copies is: the middle one of its three sizes
+function thickness(geo, matrices) {
+  geo.computeBoundingBox()
+  const box = geo.boundingBox.getSize(new THREE.Vector3()), s = new THREE.Vector3()
+  let most = 0
+  for (const m of matrices) {
+    s.setFromMatrixScale(m).multiply(box)
+    most = Math.max(most, [Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)].sort((a, b) => a - b)[1])
+  }
+  return most
+}
 
 // Split one big instanced batch into map tiles, each with its own bounding sphere, so the renderer
 // can skip every tile that isn't in view. One city-wide InstancedMesh can't be culled at all: the
@@ -15,7 +36,9 @@ export function chunked(geo, material, matrices, colors = null, { cell, castShad
   // the draw call they save. The long tail of small, varied batches is what merging is for.
   const bulk = geo.attributes.position.count * matrices.length
   if (!far && !material.userData?.noMerge && bulk <= 50000) return addStatic(geo, material, matrices, colors, { castShadow, receiveShadow })
-  cell = cell ?? 220
+  const wide = phone && !far ? thickness(geo, matrices) : 9
+  const small = wide < 2
+  cell = cell ?? (small ? 110 : 220) // small tiles drop out of sight sooner
   const group = new THREE.Group()
   const make = (g, mat, idx) => {
     const mesh = new THREE.InstancedMesh(g, mat, idx.length)
@@ -39,6 +62,10 @@ export function chunked(geo, material, matrices, colors = null, { cell, castShad
     if (!list) buckets.set(key, (list = []))
     list.push(i)
   })
-  for (const idx of buckets.values()) group.add(still(make(geo, material, idx)))
+  for (const idx of buckets.values()) {
+    const mesh = still(make(geo, material, idx))
+    group.add(mesh)
+    if (small) thin.push({ mesh, at: mesh.boundingSphere.center, r: mesh.boundingSphere.radius, far: Math.max(110, wide * 170) })
+  }
   return group
 }

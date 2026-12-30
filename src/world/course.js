@@ -21,6 +21,7 @@ import { makeLightPool } from '../render/lightpool.js'
 import { placeStreetModels } from '../render/models.js'
 import { buildFacades } from '../render/facades.js'
 import { buildStreetLife } from '../render/streetlife.js'
+import { phone } from '../core/device.js'
 import { buildCathedral } from './landmarks.js'
 import { buildNeonPools } from '../render/neonpools.js'
 
@@ -344,7 +345,7 @@ export function buildCourse(scene, surfaces, models, hero) {
   for (const key of ['metal', 'church', 'castle', 'brick', 'concrete', 'chipped']) materials[key] = buildingMaterial(key, surfaces[key])
   // One mesh per surface per 132 m tile (3 blocks): the GPU skips tiles off screen and draws the
   // near ones first, so far walls hidden behind near ones cost almost nothing.
-  const TILE = 132
+  const TILE = phone ? 440 : 132
   const groups = {}
   for (const b of [...boxes, ...skyline]) {
     const big = b.max[0] - b.min[0] > TILE || b.max[2] - b.min[2] > TILE

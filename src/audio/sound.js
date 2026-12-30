@@ -21,7 +21,7 @@ export class Sound {
 
   start() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume()
+      if (this.ctx.state !== 'running') this.ctx.resume() // iPhones also say 'interrupted'
       return
     }
     const AC = window.AudioContext || window.webkitAudioContext

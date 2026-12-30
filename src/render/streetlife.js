@@ -1,3 +1,4 @@
+import { phone } from '../core/device.js'
 import * as THREE from 'three/webgpu'
 import { N, REACH } from '../world/extent.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -209,10 +210,13 @@ export function buildStreetLife(boxes, R, hero) {
 
   const p = V(0, 0, 0)
   const sc = V(1, 1, 1)
+  // a phone draws only the nearest of them (they are dots beyond), so a place in the batch changes hands
+  const SHOWN = phone ? 80 : walkers.length
+  const paint = (mesh, k, list, r) => mesh.setColorAt(k, c.setRGB(...pick(list, r), THREE.SRGBColorSpace))
 
   // The walkers nearest the camera become real people: the rigged body in a coloured coat,
   // playing the walk cycle at their own pace. The rest stay cheap silhouettes.
-  const NEAR = 6
+  const NEAR = phone ? 2 : 6
   const actors = []
   const walk = hero?.animations.find((a) => a.name === 'Walk_Loop')
   if (hero && walk) {
@@ -280,6 +284,35 @@ export function buildStreetLife(boxes, R, hero) {
           a.mixer.update(dt)
           hidden.add(i)
         })
+      }
+      if (phone) {
+        if (!actors.length) order.sort((a, b) => d2[a] - d2[b])
+        let nh = 0, nb = 0
+        for (let k = 0; k < SHOWN; k++) {
+          const i = order[k], w = walkers[i]
+          p.copy(pos[i]).setY(Math.abs(Math.sin(time * w.speed * 5 + w.phase)) * 0.04)
+          q.setFromAxisAngle(up, yaws[i])
+          if (hidden.has(i)) sc.set(0, 0, 0)
+          else sc.set(w.wid, w.h, Math.min(1.15, w.wid))
+          m.compose(p, q, sc)
+          for (const mesh of [people, heads, legs]) mesh.setMatrixAt(k, m)
+          paint(people, k, COATS, w.coat)
+          paint(heads, k, SKIN, w.skin)
+          paint(legs, k, TROUSERS, w.legs)
+          if (w.hat) {
+            hats.setMatrixAt(nh, m)
+            paint(hats, nh++, HATS, w.hatCol)
+          }
+          if (w.bag) {
+            bags.setMatrixAt(nb, m)
+            paint(bags, nb++, TROUSERS, w.hatCol)
+          }
+        }
+        people.count = heads.count = legs.count = SHOWN
+        hats.count = nh
+        bags.count = nb
+        for (const mesh of [people, heads, legs, hats, bags]) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+        return
       }
       walkers.forEach((w, i) => {
         const bob = Math.abs(Math.sin(time * w.speed * 5 + w.phase)) * 0.04
