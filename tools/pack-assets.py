@@ -3,8 +3,8 @@
     python tools/pack-assets.py        (needs Pillow: pip install pillow)
 
 The originals in public/assets are 48 MB. The ink look only reads their colour, so the relief, gloss and
-light maps are left out, with the clean twins of the worn props, the clips he never plays, and precision
-too fine to see.
+light maps are left out, with the clean twins of the worn props, the clips he never plays, and
+precision too fine to see (never in the clips: rounding them once made his spine spin).
 """
 import io, json, os, struct
 from array import array
@@ -143,7 +143,7 @@ for name in CLIPS:
             lost.add(bone)
             continue
         k = clip['samplers'][c['sampler']]
-        samplers.append({'input': hero.accessor(a, k['input']), 'output': hero.accessor(a, k['output'], 14), 'interpolation': k.get('interpolation', 'LINEAR')})
+        samplers.append({'input': hero.accessor(a, k['input']), 'output': hero.accessor(a, k['output']), 'interpolation': k.get('interpolation', 'LINEAR')})
         channels.append({'sampler': len(samplers) - 1, 'target': {'node': at[bone], 'path': path}})
     hero.g['animations'].append({'name': name, 'samplers': samplers, 'channels': channels})
 

@@ -196,6 +196,8 @@ export class WraithModel {
       }
     }
     this.current = null
+    // every bone posed on top of the clips, with its rotation as the clip left it
+    this.clean = Object.values(this.bones).filter(Boolean).map((b) => [b, b.quaternion.clone()])
     this.play('Idle_Loop')
 
     this.open = 0
@@ -344,7 +346,11 @@ export class WraithModel {
     this.body.position.x += (ox - this.body.position.x) * damp(14, dt)
     this.body.position.z += (oz - this.body.position.z) * damp(14, dt)
 
+    // The mixer leaves a bone alone when the clip's value has not changed since last frame, so what we
+    // bent on top of it must be undone first, or the bends add up and his spine winds round and round.
+    for (const [b, q] of this.clean) b.quaternion.copy(q)
     this.mixer.update(dt)
+    for (const [b, q] of this.clean) q.copy(b.quaternion)
 
     // the airborne pose, over the clip
     A.apply(this.body)
