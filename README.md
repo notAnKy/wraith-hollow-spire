@@ -11,7 +11,7 @@ Swing, glide and dive through a neon-noir island city drawn like a comic book. A
   <img src="docs/media/dive.jpg" alt="Diving head-first toward the city" width="49%">
 </p>
 <p align="center">
-  <img src="docs/media/avenue.jpg" alt="Swinging into a neon avenue" width="49%">
+  <img src="docs/media/avenue.jpg" alt="Leaping between the towers under the moon" width="49%">
   <img src="docs/media/city.jpg" alt="The towers of Hollow Spire" width="49%">
 </p>
 
@@ -57,6 +57,10 @@ Three races, under RACES in the menu: **First Flight**, **Neon Corners** and **M
 
 ## The living city
 
+<p align="center">
+  <img src="docs/media/signal.jpg" alt="The red signal in the sky over Hollow Spire" width="720">
+</p>
+
 While you roam, a big red **signal** lights up in the sky. Go to it and something starts, against a 90-second clock:
 
 - **Getaway car:** a teal car runs from the police. Drop on its roof three times to stop it. Each hit throws you back up, so grab a new line.
@@ -66,9 +70,49 @@ A teal arrow shows where it went. Not interested? Ignore the signal, or turn off
 
 ## Torn pages and the wardrobe
 
-Forty torn comic pages are scattered over the city: on roofs, in the streets and in mid-air. Stand still for a moment and an arrow points to the nearest one.
+<p align="center">
+  <img src="docs/media/page.jpg" alt="A torn comic page waiting on a rooftop" width="720">
+</p>
 
-They unlock **capes** and **suits**, from 3 pages up to all 40. Four pieces ask for something else: catch drones, stop getaway cars, or win gold in every race. Change clothes under WARDROBE, in the main menu or while paused. You can try on anything, even what's still locked. It changes only how he looks, never how he moves.
+Forty torn comic pages are scattered over the city: on roofs, in the streets and in mid-air. Touch one to take it. Stand still for a moment and an arrow points to the nearest one.
+
+Pages unlock **capes** and **suits**. Three pieces ask for something else.
+
+| To unlock | You get |
+|---|---|
+| From the start | Cape **Blood Red**, suit **Void** |
+| 3 pages | Cape **Spilt Ink** |
+| 6 pages | Suit **Old Wine** |
+| 10 pages | Cape **Moonlight** |
+| 15 pages | Suit **Unfinished** |
+| 20 pages | Cape **Ember** |
+| 25 pages | Suit **Live Coal** |
+| 30 pages | Cape **Night Sky** |
+| All 40 pages | Suit **Misprint** |
+| Catch 3 drones | Cape **Runaway** |
+| Stop 3 getaway cars | Suit **Deep Water** |
+| Win gold in all 3 races | Cape **Champion** |
+
+<p align="center">
+  <img src="docs/media/wardrobe-suit.jpg" alt="Trying on a suit in the wardrobe" width="49%">
+  <img src="docs/media/wardrobe-cape.jpg" alt="Trying on a cape in the wardrobe" width="49%">
+</p>
+
+**How the wardrobe works**
+
+1. Open **WARDROBE** in the main menu or the pause menu.
+2. Point at a cape or suit, or move to it with the arrow keys or a gamepad, and Wraith tries it on. This works for locked ones too, and the panel says what they still need.
+3. Click it, press Enter or press WEAR IT to keep it on. Any cape goes with any suit.
+
+New pieces carry a NEW tag. Clothes change only how he looks, never how he moves.
+
+## Where your progress is saved
+
+Everything is saved in your own browser (its local storage): pages, clothes, race times, ghosts, records and settings. There is no account, and your save is not sent anywhere. So:
+
+- It's still there when you close the game and come back.
+- Another browser, computer or phone starts from zero.
+- Clearing the site's data in your browser erases it, and a private window forgets it when closed. Safari can also clear it if you don't visit for about a week.
 
 ## Music
 

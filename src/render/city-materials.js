@@ -253,10 +253,12 @@ export function buildingMaterial(key) {
   const band = step(3.3, wp.y).mul(step(wp.y, 4.15)).mul(step(0.06, bu)).mul(step(bu, 0.94)).mul(shopZone)
 
   // ---- assemble ----
-  // roofs in their own colours, bright from above: gravel, tar, teal membrane, red coating, pale blue, sand
+  // roofs in their own colours: gravel, tar, teal membrane, red coating, slate blue, sand. Full moonlight
+  // multiplies these by about 1.6, and past 0.95 the bloom starts: a roof fills the screen, so its
+  // glow washes everything out, Wraith included. Keep the brightness of each under 0.4.
   const rh = h21(vec2(seed, 61.0))
-  const roofPal = select(rh.lessThan(0.22), vec3(0.56, 0.56, 0.58), select(rh.lessThan(0.4), vec3(0.28, 0.29, 0.33), select(rh.lessThan(0.55), vec3(0.24, 0.5, 0.52),
-    select(rh.lessThan(0.7), vec3(0.62, 0.3, 0.22), select(rh.lessThan(0.85), vec3(0.42, 0.55, 0.72), vec3(0.72, 0.66, 0.56))))))
+  const roofPal = select(rh.lessThan(0.22), vec3(0.31, 0.29, 0.37), select(rh.lessThan(0.4), vec3(0.17, 0.17, 0.23), select(rh.lessThan(0.55), vec3(0.1, 0.32, 0.34),
+    select(rh.lessThan(0.7), vec3(0.44, 0.16, 0.11), select(rh.lessThan(0.85), vec3(0.17, 0.27, 0.46), vec3(0.46, 0.35, 0.23))))))
   const roofCol = roofPal.mul(blot).mul(float(1).sub(flashing.mul(0.35)))
   const painted = mix(wall, roofCol, roof)
   const glassBase = vec3(0.01, 0.01, 0.02)

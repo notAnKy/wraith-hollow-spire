@@ -86,6 +86,7 @@ The world is the same on every load (seeded random). Collision is axis-aligned b
 - **The canvas is hidden while `body.loading` is set**, because the warm-up draws the city in pieces.
 - **No large page elements over the game** that appear during play (gradients, blurs, blends): the browser stalls the first time it draws them. Put full-screen effects in `pipeline.js`.
 - **`noMerge`**: set `material.userData.noMerge = true` if the shader uses `instanceIndex`.
+- **Large pale surfaces burn out.** Full moonlight multiplies a colour by about 1.6 and the bloom starts at 0.95, so a roof painted brighter than about 0.4 glows white over the whole screen. Keep `roofPal` and the spires' stone under that.
 - **Shadows are baked.** `bakeShade(boxes)` runs once. If the moon (`MOON` in `shade.js`) or a building moves, bake again.
 - **TSL names collide with ours.** Some variable names have broken shaders here (`dd`, `crown`, `shutter`, `slats`, `cap`). If a shader fails for no clear reason, rename.
 - **`still.js` patches `renderer._nodes.needsRefresh`**, a private part of Three.js. Check it after upgrading `three`. If it goes missing the game still runs, only slower.

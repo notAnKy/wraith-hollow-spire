@@ -35,7 +35,7 @@ export function buildCathedral(boxes, centered, surfaces, cx, cz) {
   }
 
   const group = new THREE.Group()
-  const stone = propMaterial(surfaces.church, 1.6, 3.6)
+  const stone = propMaterial(surfaces.church, 1.6, 1.7) // brighter than this and the spires burn out in moonlight
   const colliders = []
   const solid = (x0, y0, z0, x1, y1, z1) => colliders.push({ min: [x0, y0, z0], max: [x1, y1, z1], kind: 'prop' })
 
