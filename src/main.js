@@ -19,9 +19,11 @@ import { btn, detectLayout, padKind, setLayout, setPad, setTouch, onLayout } fro
 import { paintSurfaces } from './render/painter.js'
 import { Menu, loadSettings } from './ui/menu.js'
 import { RaceHud } from './ui/racehud.js'
-import { Race } from './race/race.js'
+import { Race, clock } from './race/race.js'
 import { Combo } from './race/combo.js'
 import { ROUTES } from './race/routes.js'
+import { City } from './city/events.js'
+import { CityHud } from './ui/cityhud.js'
 
 const canvas = document.getElementById('game')
 // Loading, in stages with a share of the bar each (ui/loading.js). The menu only opens at the end.
@@ -89,6 +91,47 @@ const race = new Race(scene, world, hero, player, combo, {
     menu.fillRaces((x) => race.bestOf(x))
   },
 })
+// the living city (src/city): a signal in the sky, and what waits under it
+const cityHud = new CityHud()
+let linger = 0 // seconds of slow motion left after the last blow
+const city = new City(scene, world, player, {
+  lit: () => {
+    cityHud.say('A SIGNAL IS UP · GO TO THE RED MARK', false)
+    sound.play('signal')
+  },
+  start: (kind) => {
+    cityHud.say(kind === 'chase' ? 'DROP ON THE CAR · THREE HITS STOP IT' : 'TOUCH THE DRONE · IT DODGES TWICE')
+    sound.play('go')
+    if (kind === 'chase') sound.siren(0.03, 6)
+  },
+  corner: (near) => near > 0.05 && sound.play('screech', near),
+  hit: (at) => dent(at),
+  dodge: () => {
+    sound.play('dodge')
+    rig.kick(0.25)
+  },
+  won: ({ kind, time, best, at }) => {
+    raceHud.shout(kind === 'chase' ? 'STOPPED' : 'CAUGHT')
+    cityHud.say(`${kind === 'chase' ? 'CAR STOPPED' : 'DRONE CAUGHT'} IN ${clock(time)}${best ? ' · YOUR BEST' : ''}`)
+    combo.add(kind === 'chase' ? 'stopped' : 'caught')
+    dent(at, true)
+    sound.play('finish')
+    pad.rumble(0.7, 0.8, 300)
+    touch.buzz(60)
+    if (!calm()) {
+      slow = 0.3
+      linger = 0.5
+    }
+  },
+  lost: () => {
+    cityHud.say('IT GOT AWAY · THE SIGNAL WILL BE BACK', false)
+    sound.play('lost')
+  },
+})
+function dent(at, last) {
+  fx.ring(at, last ? 7.5 : 5.5, 0.4)
+  fx.dust(at, 7, 1)
+}
 const hands = [new THREE.Vector3(), new THREE.Vector3()]
 // redraw every lit surface in ink: one cheap banded light instead of physically based shading
 loading.stage('INKING THE STREETS', 0.62, 0.65)
@@ -161,7 +204,7 @@ const pad = new Gamepad(input, {
   lost: () => state === 'playing' && pause(), // unplugged, or its battery died
 })
 // what each moment feels like in the hands: deep motor, light motor, milliseconds
-const FEEL = { catch: [0.25, 0.35, 90], perfect: [0.45, 0.8, 170], release: [0, 0.25, 60], launch: [0.4, 0.5, 130], boost: [0.35, 0.6, 160], wall: [0.2, 0.3, 70], wallkick: [0.4, 0.4, 100], bonk: [0.8, 0.5, 180], roll: [0.5, 0.3, 200], splash: [0.7, 0.4, 260], slam: [1, 0.9, 380] }
+const FEEL = { catch: [0.25, 0.35, 90], perfect: [0.45, 0.8, 170], release: [0, 0.25, 60], launch: [0.4, 0.5, 130], boost: [0.35, 0.6, 160], wall: [0.2, 0.3, 70], wallkick: [0.4, 0.4, 100], bonk: [0.8, 0.5, 180], strike: [0.9, 0.7, 200], roll: [0.5, 0.3, 200], splash: [0.7, 0.4, 260], slam: [1, 0.9, 380] }
 function feel(e) {
   if (e.type === 'land') {
     if (e.v > 8) {
@@ -201,6 +244,8 @@ function applySettings(s, changed) {
   post.setSlip(s.slip === 'on')
   rig.invertY = s.invert === 'on'
   setLayout(s.keys)
+  city.enabled = s.events !== 'off'
+  if (!city.enabled) city.stop()
   rig.sens = 0.0022 * s.sens
   rig.distScale = s.cam ?? 1
   rig.padSens = s.padSens ?? 1
@@ -231,6 +276,7 @@ const menu = new Menu({
   onApply: applySettings,
   onPlay: () => {
     leaveRace()
+    city.stop()
     state = 'playing'
     menu.hide()
     rig.snap()
@@ -253,6 +299,7 @@ const menu = new Menu({
   onNext: () => startRace(ROUTES[(ROUTES.indexOf(race.route) + 1) % ROUTES.length].id),
   onQuit: () => {
     leaveRace()
+    city.stop()
     state = 'menu'
     player.reset()
     menu.showMain()
@@ -261,6 +308,8 @@ const menu = new Menu({
 function startRace(id) {
   slow = 1
   result = null
+  city.stop()
+  cityHud.hush()
   race.start(id)
   handleEvents() // turns the camera to the first gate
   input.consumePressed()
@@ -382,6 +431,7 @@ function handleEvents() {
     if (e.type === 'perfect') trick = pick(TRICKS)
     else if (e.type === 'release' && (e.v || 0) > 0.3 && Math.random() < 0.45) trick = pick(['frontflip', 'corkscrew', 'twist'])
     else if (e.type === 'launch' && Math.random() < 0.6) trick = 'backflip'
+    else if (e.type === 'strike') trick = 'backflip'
     if (e.type === 'trickRequest') trick = pick(TRICKS.filter((k) => k !== lastTrick))
     if (trick && player.model.startTrick(trick)) sound.play('flip')
     switch (e.type) {
@@ -402,6 +452,7 @@ function handleEvents() {
       case 'wall': rig.kick(0.3); fx.dust(player.pos, 5, 0.6); break
       case 'wallkick': rig.kick(0.4); rig.punch(5); fx.dust(player.pos, 7, 0.9); break
       case 'bonk': rig.kick(0.9); break
+      case 'strike': rig.kick(0.8); rig.punch(8); break
       case 'bounce': rig.kick(Math.min(0.7, e.v * 0.03)); break
       case 'flip': rig.kick(0.25); break
       case 'reset': player.model.cape.fresh = true; rig.yaw = player.heading; rig.pitch = -0.38; rig.snap(); break
@@ -444,11 +495,13 @@ function frame(now) {
       while (acc >= STEP) {
         player.step(STEP, input, rig)
         race.step(STEP)
+        if (!race.active) city.step(STEP)
         input.consumePressed()
         acc -= STEP
       }
       handleEvents()
       combo.update(dt * slow, player)
+      if (linger > 0 && (linger -= dt) <= 0) slow = 1
     }
     if (race.state === 'done' && (ending -= dt) <= 0) showResult()
   } else {
@@ -463,9 +516,11 @@ function frame(now) {
   const quick = player.vel.length()
   fx.update(dt, camera, player.model.hands(hands), state === 'playing' && player.state !== 'ground' && !calm() ? Math.min(1, Math.max(0, (quick - 24) / 14)) : 0)
   if (phone) hideFar(camera.position)
+  city.update(state === 'playing' ? dt * slow : 0, state === 'playing' ? acc / STEP : 1, time, camera, calm())
   world.update(camera.position, time, player.vel, state === 'menu' ? camera.position : player.renderPos)
   hud.update(dt, player, camera)
-  raceHud.update(race, combo, camera)
+  raceHud.update(race, combo, camera, city)
+  cityHud.update(city)
   payTricks()
   // footsteps at the pace of the stride; the wind and the city every frame
   const ground = Math.hypot(player.vel.x, player.vel.z)
@@ -483,6 +538,7 @@ function frame(now) {
       sound.step(ground > 9 ? 1.2 : 0.8)
     }
   }
+  sound.quarry = city.noise > 0 ? { kind: city.kind, near: city.noise, speed: city.thing.v } : null
   sound.update(dt, player.vel.length(), player.pos.y, state !== 'playing')
   input.endFrame()
 
@@ -543,4 +599,4 @@ await loading.finish()
 menu.ready()
 
 // Handy in the browser console while tuning: __wraith.TUNE.pullMax = 45
-window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, race, combo, pad, touch, startRace, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }
+window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, race, combo, city, pad, touch, startRace, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }

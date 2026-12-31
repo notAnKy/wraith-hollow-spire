@@ -9,7 +9,8 @@ const SPAN = 2 * HALF + 20 // lanes run the full length of every street
 // One car, facing +z, wheels on y = 0. Per-vertex `part`: 0 paint, 1 headlight, 2 tail light,
 // 3 underglow, 4 glass, 5 tyre and black trim, 6 chrome, 7 number plate, 8 taxi sign.
 // type: sedan, compact (a hatchback), van, pickup. { taxi } adds the roof sign; { far } is the
-// cheap stand-in drawn past ~60 m.
+// cheap stand-in drawn past ~60 m. { patrol } adds a light bar (parts 9 and 10), { glow } a rim of
+// underglow wide enough to see from the roofs; both are for the car chase (city/chase.js).
 export const CAR_TYPES = ['sedan', 'compact', 'van', 'pickup']
 // half length, half width, height of each body: what you bump into
 export const CAR_SIZE = { sedan: [2.32, 0.95, 1.4], compact: [1.97, 0.9, 1.45], van: [2.47, 1.0, 2.05], pickup: [2.57, 0.97, 1.53] }
@@ -36,7 +37,7 @@ const SPECS = {
   },
 }
 
-export function carGeometry({ type = 'sedan', taxi = false, far = false } = {}) {
+export function carGeometry({ type = 'sedan', taxi = false, far = false, patrol = false, glow = false } = {}) {
   const S = SPECS[type] ?? SPECS.sedan
   const parts = []
   const tag = (g, part) => {
@@ -115,6 +116,12 @@ export function carGeometry({ type = 'sedan', taxi = false, far = false } = {}) 
     for (const z of [-1.6, -0.6, 0.4]) box(S.W - 0.3, 0.05, 0.06, 0, S.roof + 0.08, z, 6)
     for (const sx of [-1, 1]) box(0.02, 0.04, 2.0, sx * (hw + 0.01), 1.55, -1.0, 5)
   }
+  if (patrol) {
+    box(0.6, 0.15, 0.3, -0.36, S.roof + 0.1, -0.2, 9)
+    box(0.6, 0.15, 0.3, 0.36, S.roof + 0.1, -0.2, 10)
+    box(1.36, 0.04, 0.34, 0, S.roof + 0.01, -0.2, 5)
+  }
+  if (glow) box(S.W + 0.5, 0.03, S.L * 2 + 0.7, 0, 0.1, 0, 3)
   if (taxi) {
     box(0.62, 0.17, 0.26, 0, S.roof + 0.09, -0.2, 8) // roof sign
     box(0.66, 0.03, 0.3, 0, S.roof + 0.01, -0.2, 5)
@@ -160,6 +167,26 @@ export function carSurface(mat, paint, headColor, underColor, tailColor = vec3(5
     .add(vec3(0.3, 0.28, 0.38).mul(shine).mul(float(1).sub(stripe))).add(vec3(0.3, 0.34, 0.5).mul(glint))
     .add(vec3(0.06, 0.06, 0.05).mul(is(7))).add(vec3(3.2, 2.0, 0.4).mul(is(8)))
     .add(stripeCol.mul(stripe).mul(0.55)).add(roofCol.mul(roof).mul(0.45))
+}
+
+// Someone comes tearing down the middle of the street: the cars on it pull over a little, and one that
+// is crossing hops over him, tyres off the ground, like a car in a comic.
+// a: { x, z, dx, dz, turn }
+function giveWay(p, c, a) {
+  if (c.kind !== 0) return
+  const rx = p.x - a.x, rz = p.z - a.z
+  if (Math.abs(rx) > 34 || Math.abs(rz) > 34) return
+  const same = (Math.abs(a.dx) > 0.7) === (c.axis === 0)
+  const side = c.axis === 0 ? rz : rx, along = Math.abs(c.axis === 0 ? rx : rz)
+  if (same && Math.abs(side) < 5) {
+    const u = 1 - along / 34, k = u * u * (3 - 2 * u) * 1.0
+    if (c.axis === 0) p.z += Math.sign(side) * k
+    else p.x += Math.sign(side) * k
+  }
+  if (!same || a.turn) {
+    const u = 1 - Math.hypot(rx, rz) / 10
+    if (u > 0) p.y += u * u * (3 - 2 * u) * 2.9
+  }
 }
 
 export function buildTraffic(R) {
@@ -237,7 +264,9 @@ export function buildTraffic(R) {
   return {
     mesh: group,
     boxes,
-    update(time, cam) {
+    // guests: cars that don't belong to the traffic (city/chase.js). avoid: where they are, so the
+    // street makes way; boxes: solid ones to add
+    update(time, cam, guests) {
       boxes.length = 0
       for (const k in sets) sets[k].n = 0
       let nearUsed = 0
@@ -247,6 +276,7 @@ export function buildTraffic(R) {
         const bob = c.kind > 0 ? Math.sin(time * 1.3 + c.bob) * 0.4 : 0
         if (c.axis === 0) p.set(along, c.y + bob, c.c)
         else p.set(c.c, c.y + bob, along)
+        for (const a of guests.avoid) giveWay(p, c, a)
         // the model faces +z; turn it to face its direction of travel
         const yaw = c.axis === 0 ? (c.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : c.dir > 0 ? 0 : Math.PI
         q.setFromAxisAngle(up, yaw)
@@ -256,10 +286,10 @@ export function buildTraffic(R) {
           const b = (pool[boxes.length] ??= { min: [0, 0, 0], max: [0, 0, 0], kind: 'car', vx: 0, vz: 0 })
           const ex = c.axis === 0 ? hl : hw, ez = c.axis === 0 ? hw : hl
           b.min[0] = p.x - ex
-          b.min[1] = 0
+          b.min[1] = p.y
           b.min[2] = p.z - ez
           b.max[0] = p.x + ex
-          b.max[1] = h
+          b.max[1] = p.y + h
           b.max[2] = p.z + ez
           b.vx = c.axis === 0 ? c.speed * c.dir : 0
           b.vz = c.axis === 0 ? 0 : c.speed * c.dir
@@ -273,6 +303,7 @@ export function buildTraffic(R) {
         set.info.setXY(set.n, c.kind, c.taxi ? 0.05 : 0.16 + c.paint * 0.84)
         set.n++
       }
+      for (const b of guests.boxes) boxes.push(b)
       for (const k in sets) {
         const st = sets[k]
         st.mesh.count = st.n

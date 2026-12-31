@@ -184,7 +184,7 @@
       #raceSplit.bad { color: #ff7a6b; }
       #raceSplit.on { animation: split 1.5s ease-out; }
       @keyframes split { 0% { opacity: 1; transform: scale(1.5); } 12% { transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
-      #raceBig { position: absolute; left: 50%; top: 27%; font-family: Impact, 'Wraith Head', 'Haettenschweiler', 'Bahnschrift', sans-serif; font-size: 130px; line-height: 1; color: var(--paper); opacity: 0;
+      #raceBig { position: absolute; left: 50%; top: 27%; font-family: Impact, 'Wraith Head', 'Haettenschweiler', 'Bahnschrift', sans-serif; font-size: min(130px, 19vw); line-height: 1; color: var(--paper); opacity: 0;
         -webkit-text-stroke: 3px var(--ink); text-shadow: 7px 6px 0 var(--red), 11px 10px 0 var(--ink); transform: translate(-50%, -50%); white-space: nowrap; }
       #raceBig.on { animation: shout 0.6s ease-out; }
       @keyframes shout { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.7) rotate(-7deg); } 22% { transform: translate(-50%, -50%) rotate(-4deg); } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.92) rotate(-4deg); } }
@@ -193,6 +193,25 @@
       #gateArrow.off i { left: -17px; top: -17px; width: 34px; height: 34px; clip-path: polygon(50% 0, 100% 100%, 50% 68%, 0 100%); transform: rotate(var(--turn, 0rad)); }
       #gateDist { position: absolute; top: -56px; left: -40px; width: 80px; text-align: center; font-weight: 700; font-size: 12px; letter-spacing: 0.12em; text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink); font-variant-numeric: tabular-nums; }
       #gateArrow.off #gateDist { top: 22px; }
+      #gateArrow.city i { background: var(--teal); }
+      /* ---------- the living city: a chase or a drone ---------- */
+      :root { --teal: #36e0c8; }
+      #city { position: absolute; left: 50%; top: 22px; transform: translateX(-50%) rotate(-1deg); display: none; flex-direction: column; align-items: center; gap: 7px; }
+      #city.on { display: flex; }
+      #cityTime { font-family: Impact, 'Wraith Head', 'Haettenschweiler', 'Bahnschrift', sans-serif; font-size: 42px; line-height: 0.9; color: var(--paper); -webkit-text-stroke: 1.5px var(--ink);
+        text-shadow: 3px 3px 0 var(--red), 5px 5px 0 var(--ink); font-variant-numeric: tabular-nums; transform: skewX(-8deg); }
+      #city.late #cityTime { color: var(--gold); }
+      #cityTags { display: flex; gap: 8px; align-items: center; }
+      #cityName { font-family: Impact, 'Wraith Head', 'Bahnschrift', sans-serif; font-size: 14px; letter-spacing: 0.1em; padding: 2px 9px 1px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); white-space: nowrap; }
+      #cityPips { display: flex; gap: 4px; }
+      #cityPips i { width: 20px; height: 12px; background: rgba(11, 7, 16, 0.6); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: skewX(-20deg); }
+      #cityPips i.on { background: var(--red); }
+      #cityTip { position: absolute; left: 50%; top: 104px; padding: 5px 13px 4px; white-space: nowrap; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; background: var(--paper); color: var(--ink);
+        border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); transform: translateX(-50%) rotate(-1.2deg); opacity: 0; }
+      /* with no clock above it, it moves up out of the way of the signal */
+      #cityTip.up { top: 20px; }
+      #cityTip.on { animation: say 4.2s ease-out; }
+      @keyframes say { 0% { opacity: 0; transform: translateX(-50%) translateY(-8px) rotate(-3deg); } 5% { opacity: 1; transform: translateX(-50%) rotate(-1.2deg); } 86% { opacity: 1; } 100% { opacity: 0; } }
       /* the style meter: a multiplier, a bar that burns down, the last few moves */
       #style { position: absolute; right: 34px; top: 30%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; opacity: 0; transition: opacity 0.35s; transform: rotate(2deg); }
       #style.on { opacity: 1; }
@@ -280,6 +299,11 @@
       body.touch #styleMult { font-size: 34px; }
       body.touch #styleTrack { width: 70px; }
       body.touch #race { top: var(--t); gap: 5px; }
+      body.touch #city { top: var(--t); gap: 5px; }
+      body.touch #cityTime { font-size: 30px; }
+      body.touch #cityName { font-size: 12px; }
+      body.touch #cityTip { top: calc(var(--t) + 66px); font-size: 11px; letter-spacing: 0.08em; }
+      body.touch #cityTip.up { top: var(--t); }
       body.touch #raceTime { font-size: 32px; min-width: 110px; }
       body.touch #raceTags span { white-space: nowrap; }
       body.touch #raceBig { font-size: min(110px, 20vw, 30vh); }
@@ -322,6 +346,9 @@
         body.touch #touch p { display: block; }
         body.touch #style { top: calc(var(--t) + 130px); right: var(--r); }
         body.touch #race { top: calc(var(--t) + 72px); }
+        body.touch #city { top: calc(var(--t) + 72px); }
+        body.touch #cityTip { top: calc(var(--t) + 140px); }
+        body.touch #cityTip.up { top: calc(var(--t) + 78px); }
         body.touch #touch p { top: 27%; }
         /* the result on top, what to do next below it */
         body.touch #menu[data-mode=result] .logo, body.touch #menu[data-mode=result] .tag { display: none; }
@@ -341,6 +368,11 @@
         <div id="raceTags"><span id="raceGates"></span><span id="raceGoal"></span></div>
         <div id="raceSplit"></div>
       </div>
+      <div id="city">
+        <div id="cityTime"></div>
+        <div id="cityTags"><span id="cityName"></span><span id="cityPips"></span></div>
+      </div>
+      <div id="cityTip"></div>
       <div id="raceBig"></div>
       <div id="gateArrow"><i></i><span id="gateDist"></span></div>
       <div id="style">
@@ -413,6 +445,7 @@
       <section class="panel" id="panel-settings" hidden>
         <h3>SETTINGS</h3>
         <div class="row"><span>GRAPHICS</span><span class="chips" data-set="quality"><button data-v="low">LOW</button><button data-v="medium">MEDIUM</button><button data-v="high">HIGH</button></span></div>
+        <div class="row"><span>CITY EVENTS</span><span class="chips" data-set="events"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row"><span>RAIN</span><span class="chips" data-set="rain"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row"><span>COLOUR SPLIT AT SPEED</span><span class="chips" data-set="slip"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row keyed"><span>KEYBOARD</span><span class="chips" data-set="keys"><button data-v="auto">AUTO</button><button data-v="qwerty">QWERTY</button><button data-v="azerty">AZERTY</button></span></div>

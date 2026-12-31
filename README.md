@@ -55,6 +55,15 @@ Three races, under RACES in the menu: **First Flight**, **Neon Corners** and **M
 
 **Style** counts everywhere, not only in races. Perfect releases, wall runs, tricks, close passes and gates build a multiplier up to ×5. The higher it is, the faster you can go and the quicker your boosts come back. Mix your moves: repeating one is worth less each time.
 
+## The living city
+
+While you roam, a big red **signal** lights up in the sky. Go to it and something starts, against a 90-second clock:
+
+- **Getaway car:** a teal car runs from the police. Drop on its roof three times to stop it. Each hit throws you back up, so grab a new line.
+- **Runaway drone:** it flies between the towers. Touch it to catch it. It dodges twice.
+
+A teal arrow shows where it went. Not interested? Ignore the signal, or turn off **City events** in Settings. Nothing happens during races. Your best times are saved in your browser.
+
 The keyboard layout (QWERTY or AZERTY) can be set in Settings.
 
 ## Run it yourself

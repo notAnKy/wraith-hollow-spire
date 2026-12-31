@@ -16,6 +16,9 @@ const MOVES = {
   roll: ['ROLL', 40, 0.08],
   gate: ['GATE', 50, 0.08],
   bullseye: ['BULLSEYE', 120, 0.16],
+  strike: ['DIRECT HIT', 150, 0.2],
+  stopped: ['STOPPED', 300, 0.35],
+  caught: ['CAUGHT', 300, 0.35],
 }
 const LOSE = { bonk: 0.5, slam: 0.5, splash: 1, bounce: 0.2 }
 export const MULT_MAX = 5

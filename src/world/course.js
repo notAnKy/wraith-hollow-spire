@@ -419,6 +419,7 @@ export function buildCourse(scene, surfaces, models, hero) {
   const grid = new Grid(boxes, 32)
   const _q = []
   const _snap = new THREE.Vector3()
+  const guests = { avoid: [], boxes: [] }
 
   return {
     boxes,
@@ -431,6 +432,8 @@ export function buildCourse(scene, surfaces, models, hero) {
     },
     // the moving cars near the camera, as solid boxes (rebuilt every frame)
     carBoxes: () => traffic.boxes,
+    // what the city's events put on the streets: the traffic gives way to them (traffic.js)
+    guests,
     lights,
     setRain(on) {
       rain.mesh.visible = on
@@ -446,7 +449,7 @@ export function buildCourse(scene, surfaces, models, hero) {
       sky.position.copy(camPos)
       rain.update(camPos, vel)
       beams.update(time)
-      traffic.update(time, camPos)
+      traffic.update(time, camPos, guests)
       structures.update(time)
       // The shadow box follows Wraith, snapped to whole texels so shadow edges don't crawl.
       const step = 220 / 2048

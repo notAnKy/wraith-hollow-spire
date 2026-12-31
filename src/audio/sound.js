@@ -17,6 +17,7 @@ export class Sound {
     this.rain = false
     this.hornIn = 14
     this.sirenIn = 70
+    this.quarry = null // { kind, near 0..1, speed }
   }
 
   start() {
@@ -64,6 +65,9 @@ export class Sound {
     // the city: a faint low hum and distant traffic; quieter the higher Wraith climbs
     this.hum = this.loop(this.brown, 'lowpass', 160, 0.5, this.amb)
     this.traffic = this.loop(this.brown, 'bandpass', 380, 0.5, this.amb)
+    // whatever is being chased (src/city): an engine down in the street, or four small rotors
+    this.motor = this.loop(this.brown, 'lowpass', 170, 1.2, this.sfx)
+    this.rotors = this.loop(this.white, 'bandpass', 520, 3.5, this.sfx)
     this.rainL = this.loop(this.white, 'highpass', 2200, 0.4, this.amb)
   }
 
@@ -315,6 +319,26 @@ export class Sound {
         this.thump({ f0: 90, f1: 34, dur: 0.5, gain: 0.55 })
         ;[392, 494, 587, 784].forEach((f, i) => this.tone({ dur: 1.1, f0: f, gain: 0.03, attack: 0.01, delay: i * 0.07 }))
         break
+      case 'signal': // far off and low, then two soft bells
+        this.thump({ f0: 62, f1: 40, dur: 0.9, gain: 0.3 })
+        this.noise({ dur: 1.4, type: 'lowpass', f0: 240, f1: 620, gain: 0.07, attack: 0.5, brown: true })
+        ;[294, 440].forEach((f, i) => this.tone({ dur: 1.6, f0: f, gain: 0.022, attack: 0.02, delay: 0.25 + i * 0.22 }))
+        break
+      case 'strike': // boots on a car roof: a dull metal boom, glass and grit
+        this.thump({ f0: 150, f1: 46, dur: 0.32, gain: 0.7 })
+        this.thump({ f0: 240, f1: 170, dur: 0.12, gain: 0.16 })
+        this.noise({ dur: 0.16, type: 'lowpass', f0: 1900, f1: 300, gain: 0.16, brown: true })
+        this.noise({ dur: 0.3, type: 'bandpass', f0: 3400, f1: 2200, q: 0.9, gain: 0.02, delay: 0.03 })
+        break
+      case 'screech': // tyres, short and breathy
+        this.noise({ dur: 0.7, type: 'bandpass', f0: 950, f1: 620, q: 3, gain: 0.05 * v, attack: 0.06 })
+        break
+      case 'dodge':
+        this.noise({ dur: 0.32, type: 'bandpass', f0: 500, f1: 1500, q: 1.4, gain: 0.09, attack: 0.03 })
+        break
+      case 'lost':
+        ;[330, 262].forEach((f, i) => this.tone({ dur: 0.5, type: 'triangle', f0: f, gain: 0.022, attack: 0.02, delay: i * 0.16 }))
+        break
       case 'splash':
         this.thump({ f0: 70, f1: 35, dur: 0.3, gain: 0.3 })
         this.noise({ dur: 0.6, type: 'lowpass', f0: 2400, f1: 300, gain: 0.18, attack: 0.01 })
@@ -355,6 +379,12 @@ export class Sound {
     set(this.hum.gain.gain, 0.05 + 0.05 * low, 0.5)
     const swell = 0.5 + 0.5 * Math.sin(t * 0.31) * Math.sin(t * 0.11 + 1.7)
     set(this.traffic.gain.gain, (0.015 + 0.03 * swell) * low, 0.5)
+    const q = inMenu ? null : this.quarry
+    const car = q?.kind === 'chase' ? q.near : 0, drone = q?.kind === 'drone' ? q.near : 0
+    set(this.motor.gain.gain, car * 0.55)
+    if (car) set(this.motor.filter.frequency, 95 + q.speed * 5)
+    set(this.rotors.gain.gain, drone * 0.12)
+    if (drone) set(this.rotors.filter.frequency, 380 + q.speed * 9)
     set(this.rainL.gain.gain, this.rain ? 0.035 : 0, 0.6)
     // now and then a horn down on the street, and rarely a siren far off
     this.hornIn -= dt
@@ -376,7 +406,9 @@ export class Sound {
     for (const fr of f) this.tone({ dur, type: 'triangle', f0: fr, f1: fr * 0.99, gain: 0.012, attack: 0.01, out: this.amb, pan })
   }
 
-  siren() {
+  // loud: how loud at its height; long: seconds
+  siren(loud = 0.012, long = 10) {
+    if (!this.ctx) return
     const ctx = this.ctx, t = ctx.currentTime
     const osc = ctx.createOscillator()
     osc.type = 'sine'
@@ -388,8 +420,8 @@ export class Sound {
     osc.frequency.value = 800
     const g = ctx.createGain()
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(0.012, t + 3)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 10)
+    g.gain.exponentialRampToValueAtTime(loud, t + long * 0.3)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + long)
     let node = osc.connect(g)
     if (ctx.createStereoPanner) {
       const p = ctx.createStereoPanner()
@@ -399,7 +431,7 @@ export class Sound {
     node.connect(this.amb)
     osc.start(t)
     lfo.start(t)
-    osc.stop(t + 10.2)
-    lfo.stop(t + 10.2)
+    osc.stop(t + long + 0.2)
+    lfo.stop(t + long + 0.2)
   }
 }

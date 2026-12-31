@@ -55,6 +55,10 @@ Every push to `main` deploys to https://wraith-hollow-spire.vercel.app/.
 | `src/race/ghost.js` | Records a run 20 times a second and plays it back through a second `WraithModel` |
 | `src/race/combo.js` | Style: what each move is worth, `player.heat` |
 | `src/race/gates.js`, `src/ui/racehud.js` | How the gates look; clock, arrow and style meter on screen |
+| `src/city/events.js` | What happens while you roam: when the signal lights, when an event starts, the clock, saved bests |
+| `src/city/chase.js`, `drone.js` | The getaway car with its patrol cars; the drone. **Their difficulty is in `CHASE` and `DRONE` at the top** |
+| `src/city/path.js`, `signal.js`, `ribbon.js` | A route through the streets, made up as it goes; the mark in the sky; the teal trail |
+| `src/ui/cityhud.js` | Name, clock, pips and the line of advice |
 | `src/audio/sound.js` | Every sound, made in code |
 
 The world is the same on every load (seeded random). Collision is axis-aligned boxes in `world.boxes`. Physics steps at 120 Hz; yaw 0 looks down -Z; 1 unit is 1 m.
@@ -67,6 +71,8 @@ The world is the same on every load (seeded random). Collision is axis-aligned b
 - **Phones.** `phone` (`device.js`) is decided once at load and only makes the drawing lighter: bigger merged tiles, thin far details hidden (`hideFar` in `chunks.js`), fewer people. Never branch on it in movement, collision or races, or times stop being comparable. `body.touch` is separate: it follows the last thing used and drives the layout. Add `?phone=1` to the address to get the phone version on a computer.
 - **Test real touch events.** Send them through the browser's debugging protocol (`Input.dispatchTouchEvent`; for `touchEnd`, list the finger being lifted), sideways and upright. Also try without WebGPU, and with WebGPU's optional features removed: some Android phones have only those.
 - **The ghost reads a stand-in player.** If the hero model starts using a new field of `player`, add it to `Recorder` and `Ghost` in `ghost.js` too.
+- **City events are built before `inkScene`** and stay in the scene, hidden, so the warm-up draws them. They roll their own dice (`City.random`), never `Math.random`, or the rest of the game stops playing out the same way twice.
+- **The chase talks to the traffic through `world.guests`:** `avoid` is what cars pull over for, `boxes` is what the stopped car adds to collision. Both are refilled every frame. `StreetPath` only uses streets -8 to 7, which are clear down the middle: check again if something is built in a road.
 - **After teleporting him**, use `player.place()`: it emits `reset`, which re-hangs the cape and turns the camera.
 - **First sight costs a pause.** A shader or shape the graphics card meets mid-game stalls it for 50 to 250 ms. The loading step in `main.js` therefore draws everything once, hidden and off-screen things included. Have new meshes in the scene before it runs, even if hidden. Shaders are built with `post.prepare()`, not `renderer.compileAsync(scene)`, which builds them for the wrong target.
 - **The game only loads `src/assets/city.glb` and `hero.glb`** (about 3 MB sent, down from 48). The originals in `public/assets/` are the source and nothing loads them. To use another model, or a clip that is not in `CLIPS`, add it in `tools/pack-assets.py` and run `python tools/pack-assets.py` (needs Pillow). Only colour maps are kept, because the ink look ignores the rest.
@@ -102,6 +108,6 @@ A hidden tab gets no animation frames, so loading appears to hang there.
 
 1. `npm run build` passes and the console is clean.
 2. Swing down an avenue, run along a wall, dive off the Spire, land hard. Look at it, don't assume.
-3. Finish a race, start it again with the ghost, pause it, quit it.
+3. Finish a race, start it again with the ghost, pause it, quit it. Then stop a car and catch a drone.
 4. Compare the frame time with the version before.
 5. Update `README.md` if controls changed and `DESIGN.md` if the feel or look did.

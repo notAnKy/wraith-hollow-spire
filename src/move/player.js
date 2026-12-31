@@ -168,6 +168,22 @@ export class Player {
     this.heading = yaw
   }
 
+  // Thrown off something he came down on (city/chase.js): up and along, whatever he was doing.
+  strike(vx, vy, vz, n) {
+    this.grapple = null
+    this.follow = null
+    this.wall = null
+    this.wallCool = 0.3
+    this.state = 'air'
+    this.coyote = 0
+    this.hop = false
+    this.perched = false
+    this.stun = this.rollTime = 0
+    this.vel.set(vx, vy, vz)
+    this.boost = Math.min(2, this.boost + 1)
+    this.emit('strike', n)
+  }
+
   emit(type, v = 0) {
     this.events.push({ type, v })
   }

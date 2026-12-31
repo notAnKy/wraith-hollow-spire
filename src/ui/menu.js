@@ -4,7 +4,7 @@ import { ROUTES } from '../race/routes.js'
 import { clock, medalFor, MEDALS } from '../race/race.js'
 // The game's menus: main menu over a live city flyover, the pause menu, and settings that persist.
 
-const DEFAULTS = { quality: 'medium', rain: 'off', slip: 'on', invert: 'off', fps: 'on', sens: 1, keys: 'auto', volume: 0.8, cam: 1, assist: 1, motion: 'off', padSens: 1, rumble: 'on' }
+const DEFAULTS = { quality: 'medium', rain: 'off', slip: 'on', invert: 'off', fps: 'on', sens: 1, keys: 'auto', volume: 0.8, cam: 1, assist: 1, motion: 'off', padSens: 1, rumble: 'on', events: 'on' }
 // a phone starts light, with a clean screen; everything can still be turned up
 if (phone) Object.assign(DEFAULTS, { quality: 'low', fps: 'off' })
 

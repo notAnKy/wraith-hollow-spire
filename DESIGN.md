@@ -108,6 +108,16 @@ The numbers live in `TUNE` in `src/move/player.js`; these are the ones to know.
 - **Medal times** were set from test runs by a simple bot, so expect to adjust them once people play. They're in `src/race/routes.js`.
 - **Style** builds with different moves and burns away in a few seconds. Full style adds 5 m/s to the speed limit and makes boosts recharge 2.5 times faster. Crashing halves it, water empties it.
 
+### The living city
+
+- **The signal:** a red three-bladed W in printer's dots high over a crossing, on a thin red beam. It grows with distance, so it reads the same from anywhere. It first lights after 7 seconds of roaming, then 22 seconds after each event. It never nags: ignore it and it just stays lit.
+- **It begins when he arrives**, within 58 m, and lasts 90 seconds.
+- **Teal is the runaway's colour**, as red is his: the car's glow, the drone's eye, the trail and the arrow.
+- **The car** takes three hits on the roof. Each throws him 19 m/s back up, high enough for a new line, and the driver bolts at 33 m/s for a moment. The last hit slows time for a beat, unless Reduced Motion is on.
+- **The drone** dodges twice, then has nothing left.
+- **Both wait for you.** They do about 23 m/s with him close, slower than a good swing, and 7 to 8 when he's far behind. A fall near the target is drawn gently onto it, scaled by the Swing Assist setting.
+- **Difficulty** was set with a simple bot, like the medal times: expect to adjust it once people play.
+
 Principles:
 
 - **Momentum is earned and kept.** Nothing sets your speed outright; moves add to it, drag and mistakes take it away.
@@ -135,6 +145,6 @@ Target: 60 fps on a mid-range laptop.
 ## 7. Next
 
 - **Races:** an online leaderboard and links to challenge a friend's ghost.
-- **Rooftop events** and things to find in the city.
-- **Gamepad and touch.**
+- **Things to find in the city**, unlocking new capes and suits.
+- **Music** that builds with speed and drops out in a dive.
 - Combat stays out until all of this feels finished.

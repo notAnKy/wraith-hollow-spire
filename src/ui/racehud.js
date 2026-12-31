@@ -60,7 +60,8 @@ export class RaceHud {
     if (mult > this.shown) replay(this.mult, 'up')
   }
 
-  update(race, combo, camera) {
+  // elsewhere: something to point at when there is no race (src/city)
+  update(race, combo, camera, elsewhere) {
     const on = race.active
     this.box.classList.toggle('on', on)
     if (on) {
@@ -72,7 +73,8 @@ export class RaceHud {
       this.goal.textContent = name ? `${MEDAL_NAME[name]} ${clock(race.route.medals[k])}` : 'FINISH IT'
       this.goal.className = name ?? 'none'
     }
-    this.pointTo(race.target, camera)
+    this.arrow.classList.toggle('city', !race.active && !!elsewhere?.running)
+    this.pointTo(race.target ?? elsewhere?.target, camera)
 
     this.style.classList.toggle('on', combo.heat > 0.02)
     if (combo.mult !== this.shown || !this.mult.textContent) {
