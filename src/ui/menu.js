@@ -4,7 +4,7 @@ import { ROUTES } from '../race/routes.js'
 import { clock, medalFor, MEDALS } from '../race/race.js'
 // The game's menus: main menu over a live city flyover, the pause menu, and settings that persist.
 
-const DEFAULTS = { quality: 'medium', rain: 'off', slip: 'on', invert: 'off', fps: 'on', sens: 1, keys: 'auto', volume: 0.8, cam: 1, assist: 1, motion: 'off', padSens: 1, rumble: 'on', events: 'on' }
+const DEFAULTS = { quality: 'medium', rain: 'off', slip: 'on', invert: 'off', fps: 'on', sens: 1, keys: 'auto', volume: 0.8, cam: 1, assist: 1, motion: 'off', padSens: 1, rumble: 'on', events: 'on', music: 0.5 }
 // a phone starts light, with a clean screen; everything can still be turned up
 if (phone) Object.assign(DEFAULTS, { quality: 'low', fps: 'off' })
 
@@ -17,14 +17,15 @@ export function loadSettings() {
 }
 
 export class Menu {
-  constructor({ settings, onApply, onPlay, onResume, onRestart, onQuit, onRace, onRetry, onNext }) {
+  constructor({ settings, onApply, onPlay, onResume, onRestart, onQuit, onRace, onRetry, onNext, wardrobe }) {
     this.el = document.getElementById('menu')
     this.main = document.getElementById('mainList')
     this.pause = document.getElementById('pauseList')
     this.results = document.getElementById('resultList')
     this.cards = document.getElementById('raceCards')
     this.card = 0
-    this.panels = { races: 'panel-races', result: 'panel-result', settings: 'panel-settings', controls: 'panel-controls', credits: 'panel-credits' }
+    this.wardrobe = wardrobe
+    this.panels = { races: 'panel-races', wardrobe: 'panel-wardrobe', result: 'panel-result', settings: 'panel-settings', controls: 'panel-controls', credits: 'panel-credits' }
     this.settings = settings
     this.cb = { onApply, onPlay, onResume, onRestart, onQuit, onRace, onRetry, onNext }
     this.mode = 'loading'
@@ -71,6 +72,14 @@ export class Menu {
         e.preventDefault()
         return
       }
+      if (this.panel === 'wardrobe') {
+        const way = { ArrowDown: 'down', KeyS: 'down', ArrowUp: 'up', KeyW: 'up', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'ok', Space: 'ok' }[e.code]
+        if (way) this.wardrobe.move(way)
+        else if (e.code === 'Escape' || e.code === 'Backspace') this.openPanel(null)
+        else return
+        e.preventDefault()
+        return
+      }
       const n = this.buttons().length
       if (e.code === 'ArrowDown' || e.code === 'KeyS') this.focus((this.index + 1) % n)
       else if (e.code === 'ArrowUp' || e.code === 'KeyW') this.focus((this.index + n - 1) % n)
@@ -96,6 +105,11 @@ export class Menu {
       else if (what === 'ok') this.cb.onRace(ROUTES[this.card].id)
       else if (what === 'back') this.openPanel(this.mode === 'result' ? 'result' : null)
       else return false
+      return true
+    }
+    if (this.panel === 'wardrobe') {
+      if (what !== 'back') return this.wardrobe.move(what)
+      this.openPanel(null)
       return true
     }
     if (this.panel === 'settings') {
@@ -203,6 +217,7 @@ export class Menu {
         <div class="row"><span>NEXT</span><span>${chase}</span></div>
         <div class="row"><span>STYLE</span><span>${r.style.toLocaleString('en')}${r.styleRecord ? ' · best yet' : ''}</span></div>
         <div class="row"><span>HIGHEST MULTIPLIER</span><span>×${r.top}</span></div>
+        ${r.unlocked ? `<div class="row"><span>IN YOUR WARDROBE</span><span>${r.unlocked}</span></div>` : ''}
       </div>`
     this.openPanel('result')
   }
@@ -235,9 +250,12 @@ export class Menu {
   }
 
   openPanel(name) {
+    if (this.panel === 'wardrobe' && name !== 'wardrobe') this.wardrobe.close()
     this.panel = name
+    this.el.dataset.panel = name ?? ''
     for (const [key, id] of Object.entries(this.panels)) document.getElementById(id).hidden = key !== name
     if (name === 'settings') this.pickRow(0)
+    if (name === 'wardrobe') this.wardrobe.open()
     if (name === 'controls') this.showControls(padKind() ? 'gamepad' : isTouch() ? 'touch' : 'keyboard')
   }
 

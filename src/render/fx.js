@@ -54,7 +54,8 @@ export class Fx {
     // ribbons: one strip per hand, rebuilt each frame to face the camera
     const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })
     const k = attribute('k', 'float')
-    mat.colorNode = vec3(3.2, 0.12, 0.3)
+    this.trail = uniform(new THREE.Vector3(3.2, 0.12, 0.3)) // red, or the colour of his suit
+    mat.colorNode = this.trail
     mat.opacityNode = k
     this.trails = [0, 1].map(() => {
       const g = new THREE.BufferGeometry()

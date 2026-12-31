@@ -36,7 +36,7 @@ Reference for the *approach* (not the look): [earthtojake/swing](https://github.
 
 - Shadows are never pure black. They fall into indigo and violet. Only Wraith's suit is near true black.
 - Warm against cold: ember light on the moon's side of everything, violet on the other.
-- Hot red belongs to Wraith: cape, visor, emblem, wing edges, trails. His eyes stay white.
+- Hot red belongs to Wraith: cape, visor, emblem, wing edges, trails. His eyes stay white. Other suits bring their own accent for the visor, emblem, wing edges, swing line and trails, but he starts in red and black, and that look is the game's face.
 
 ### Finish
 
@@ -118,6 +118,14 @@ The numbers live in `TUNE` in `src/move/player.js`; these are the ones to know.
 - **Both wait for you.** They do about 23 m/s with him close, slower than a good swing, and 7 to 8 when he's far behind. A fall near the target is drawn gently onto it, scaled by the Swing Assist setting.
 - **Difficulty** was set with a simple bot, like the medal times: expect to adjust it once people play.
 
+### Torn pages and the wardrobe
+
+- **40 pages** torn from a comic: about ten easy ones near the Spire, the rest further out. The first hangs in the air right in front of the start. They grow with distance so they can be spotted, and rustle when he's close.
+- **No list, no map.** Stand still for 1.6 seconds and the arrow points to the nearest one.
+- **7 capes and 6 suits**, one of each from the start. Pages unlock most of them (3, 6, 10, 15, 20, 25, 30 and 40); the rest take 3 drones, 3 getaway cars or gold in all three races. Something new comes after the first three pages, so it's clear early what they're for.
+- **Clothes are only clothes.** They never change speed, times or ghosts.
+- **Every piece is its own idea**, not a recolour: a different hem, dots, a burning edge, stars, ink hatching, a thin line down the side. Lines stay thin and calm: he is drawn, not lit up like a sign.
+
 Principles:
 
 - **Momentum is earned and kept.** Nothing sets your speed outright; moves add to it, drag and mistakes take it away.
@@ -132,6 +140,15 @@ Controls are in the [README](README.md).
 
 Everything is made in code and kept quiet: air that rises gently with speed, cloth, footsteps, the line, landings, the far-off city. Soft, natural noise and thumps. No harsh synths.
 
+### Music
+
+A small night-time band in D minor, 108 beats a minute: upright bass, brushes, vibraphone, plucked and bowed strings, low drums.
+
+- **Speed brings the players in**, one at a time: a few vibraphone notes when he stands still, then bass, brushes, kick, plucked strings, low drums, and a bowed line at full speed. It rises in a second or two and falls slowly, so one bad landing doesn't stop the band. Style adds a little.
+- **A dive empties it.** Falling faster than 27 m/s shuts everything down to a rumble and the wind. When he pulls out, everyone lands together on the next beat.
+- **Races and city events** never drop below the middle. Menus are nearly silent and pausing muffles it.
+- It sits under the other sounds, and has its own slider.
+
 ---
 
 ## 6. Tech
@@ -145,6 +162,4 @@ Target: 60 fps on a mid-range laptop.
 ## 7. Next
 
 - **Races:** an online leaderboard and links to challenge a friend's ghost.
-- **Things to find in the city**, unlocking new capes and suits.
-- **Music** that builds with speed and drops out in a dive.
 - Combat stays out until all of this feels finished.

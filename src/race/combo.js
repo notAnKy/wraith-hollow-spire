@@ -19,6 +19,7 @@ const MOVES = {
   strike: ['DIRECT HIT', 150, 0.2],
   stopped: ['STOPPED', 300, 0.35],
   caught: ['CAUGHT', 300, 0.35],
+  page: ['TORN PAGE', 100, 0.12],
 }
 const LOSE = { bonk: 0.5, slam: 0.5, splash: 1, bounce: 0.2 }
 export const MULT_MAX = 5

@@ -118,6 +118,7 @@
       .list button:nth-child(3) { --tilt: -0.6deg; }
       .list button:nth-child(4) { --tilt: 1.1deg; }
       .list button:nth-child(5) { --tilt: -0.9deg; }
+      .list button:nth-child(6) { --tilt: 0.7deg; }
       .list button svg { width: 26px; height: 26px; flex: none; }
       .list button.on, .list button:hover { background: var(--red); color: var(--paper); transform: rotate(0deg) translate(10px, -2px) scale(1.04);
         box-shadow: 9px 9px 0 var(--ink); }
@@ -194,6 +195,7 @@
       #gateDist { position: absolute; top: -56px; left: -40px; width: 80px; text-align: center; font-weight: 700; font-size: 12px; letter-spacing: 0.12em; text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink); font-variant-numeric: tabular-nums; }
       #gateArrow.off #gateDist { top: 22px; }
       #gateArrow.city i { background: var(--teal); }
+      #gateArrow.page i { background: var(--paper); }
       /* ---------- the living city: a chase or a drone ---------- */
       :root { --teal: #36e0c8; }
       #city { position: absolute; left: 50%; top: 22px; transform: translateX(-50%) rotate(-1deg); display: none; flex-direction: column; align-items: center; gap: 7px; }
@@ -243,6 +245,32 @@
       .goals .won.gold i, .medal.gold { background: var(--gold); }
       .goals .won.silver i, .medal.silver { background: var(--silver); }
       .goals .won.bronze i, .medal.bronze { background: var(--bronze); }
+      /* ---------- the wardrobe: Wraith stands beside it, so the menu's own list and shade step aside ---------- */
+      .hint .lr { display: none; }
+      #menu[data-panel=wardrobe] .hint .lr { display: inline-block; }
+      #menu[data-panel=wardrobe] .side, #menu[data-panel=wardrobe] .shade { visibility: hidden; }
+      .list button.new::after { content: 'NEW'; position: absolute; right: -20px; top: -13px; padding: 1px 7px 0; background: var(--gold); color: var(--ink); border: 2px solid var(--ink); font-size: 14px; letter-spacing: 0.06em; transform: rotate(8deg); }
+      .tally { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; font-size: 15px; font-weight: 700; letter-spacing: 0.1em; }
+      .tally div { height: 12px; border: 3px solid var(--ink); background: var(--paper); }
+      .tally i { display: block; height: 100%; background: var(--red); }
+      .tally b { font-family: Impact, 'Wraith Head', 'Bahnschrift', sans-serif; font-weight: 400; font-size: 24px; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }
+      .panel h5 { margin: 14px 0 6px; font-size: 14px; font-weight: 700; letter-spacing: 0.16em; }
+      .pegs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; }
+      .peg { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: grid; justify-items: center; padding: 4px 2px 3px; background: var(--paper); border: 3px solid var(--ink); transition: transform 0.12s, background 0.12s; }
+      .peg svg { width: 100%; max-width: 58px; display: block; }
+      .peg.worn { box-shadow: inset 0 -6px 0 var(--red); }
+      .peg.on { background: #c9b6d8; transform: translateY(-4px) rotate(-2deg); box-shadow: 4px 4px 0 var(--ink); }
+      .peg.worn.on { box-shadow: 4px 4px 0 var(--ink), inset 0 -6px 0 var(--red); }
+      .peg.locked svg { opacity: 0.34; filter: grayscale(1) contrast(0.7); }
+      .peg i, .peg b { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); padding: 1px 4px 0; white-space: nowrap; font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; background: var(--ink); color: var(--paper); }
+      .peg b { bottom: auto; top: -8px; background: var(--gold); color: var(--ink); border: 2px solid var(--ink); }
+      .piece { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 2px dashed rgba(11, 7, 16, 0.25); min-height: 62px; }
+      .piece h4 { margin: 0; font-family: Impact, 'Wraith Head', 'Bahnschrift', sans-serif; font-weight: 400; font-size: 27px; line-height: 1.1; letter-spacing: 0.04em; }
+      .piece p, .aside { margin: 0; font-size: 14px; font-weight: 600; }
+      .aside { margin-top: 12px; opacity: 0.7; }
+      #pieceWear { all: unset; cursor: pointer; padding: 7px 15px 6px; font-family: Impact, 'Wraith Head', 'Bahnschrift', sans-serif; font-size: 18px; letter-spacing: 0.05em; text-align: center; background: var(--red); color: var(--paper); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+      #pieceWear.worn { background: var(--paper); color: var(--ink); box-shadow: none; cursor: default; }
+      #pieceWear.locked { background: var(--ink); color: var(--paper); box-shadow: none; cursor: default; font-size: 15px; }
       .result { display: grid; grid-template-columns: auto 1fr; gap: 4px 24px; align-items: center; }
       .medal { width: 112px; height: 112px; border-width: 4px; box-shadow: 6px 6px 0 var(--ink); display: grid; place-items: center; font-family: Impact, 'Wraith Head', 'Bahnschrift', sans-serif; font-size: 22px; letter-spacing: 0.05em; transform: rotate(-9deg); animation: stamp 0.35s 0.15s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
       .medal.none { border-style: dashed; box-shadow: none; font-size: 16px; text-align: center; opacity: 0.6; }
@@ -323,6 +351,18 @@
       body.touch #keys { font-size: 13px; gap: 8px 12px; }
       body.touch .card { padding: 9px 12px 8px; }
       body.touch .card h4, body.touch .card .best { font-size: 20px; }
+      body.touch .panel h5 { margin: 9px 0 4px; font-size: 12px; }
+      body.touch .pegs { gap: 5px; }
+      body.touch .peg { padding: 2px 1px; border-width: 2px; }
+      body.touch .peg svg { max-width: 44px; }
+      body.touch .peg i, body.touch .peg b { font-size: 9px; padding: 1px 2px 0; bottom: 3px; letter-spacing: 0; }
+      body.touch .peg b { bottom: auto; }
+      body.touch .piece { margin-top: 9px; padding-top: 8px; min-height: 48px; }
+      body.touch .piece h4 { font-size: 20px; }
+      body.touch .piece p, body.touch .aside { font-size: 12px; }
+      body.touch .aside { margin-top: 6px; }
+      body.touch #pieceWear { font-size: 15px; padding: 8px 12px 7px; }
+      body.touch #pieceWear.locked { font-size: 12px; max-width: 120px; }
       body.touch .medal { width: 78px; height: 78px; font-size: 17px; }
       body.touch .result .big { font-size: 44px; }
       body.touch .result .note { font-size: 14px; }
@@ -343,6 +383,7 @@
         body.touch .tag { margin: 18px 0 30px 6px; font-size: 13px; }
         body.touch .list button { font-size: 24px; }
         body.touch .panel { left: 4vw; right: 4vw; width: auto; }
+        body.touch #panel-wardrobe { top: auto; bottom: var(--b); }
         body.touch #touch p { display: block; }
         body.touch #style { top: calc(var(--t) + 130px); right: var(--r); }
         body.touch #race { top: calc(var(--t) + 72px); }
@@ -413,6 +454,7 @@
         <nav class="list" id="mainList" hidden>
           <button data-act="play">PLAY</button>
           <button data-act="races">RACES</button>
+          <button data-act="wardrobe">WARDROBE</button>
           <button data-act="settings">SETTINGS</button>
           <button data-act="controls">CONTROLS</button>
           <button data-act="credits">CREDITS</button>
@@ -421,6 +463,7 @@
           <button data-act="resume">RESUME</button>
           <button data-act="retry" id="pauseRetry">RESTART RACE</button>
           <button data-act="races">RACES</button>
+          <button data-act="wardrobe">WARDROBE</button>
           <button data-act="settings">SETTINGS</button>
           <button data-act="controls">CONTROLS</button>
           <button data-act="restart">BACK TO THE SPIRE</button>
@@ -438,6 +481,16 @@
         <h3>RACES</h3>
         <div class="cards" id="raceCards"></div>
       </section>
+      <section class="panel" id="panel-wardrobe" hidden>
+        <h3>WARDROBE</h3>
+        <div class="tally"><span>TORN PAGES</span><div><i id="tallyBar"></i></div><b id="tallyCount"></b></div>
+        <h5>CAPES</h5>
+        <div class="pegs" id="pegsCape"></div>
+        <h5>SUITS</h5>
+        <div class="pegs" id="pegsSuit"></div>
+        <div class="piece"><div><h4 id="pieceName"></h4><p id="pieceAbout"></p></div><button id="pieceWear"></button></div>
+        <p class="aside">Pages are scattered all over the city. Stand still for a moment and an arrow points to the nearest one.</p>
+      </section>
       <section class="panel" id="panel-result" hidden>
         <h3 id="resultName"></h3>
         <div class="result" id="result"></div>
@@ -452,6 +505,7 @@
         <div class="row"><span>INVERT LOOK Y</span><span class="chips" data-set="invert"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row"><span>SHOW FPS</span><span class="chips" data-set="fps"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row"><span>VOLUME<span class="keyed"> · M MUTES</span></span><input type="range" min="0" max="1" step="0.05" data-set="volume" /></div>
+        <div class="row"><span>MUSIC</span><input type="range" min="0" max="1" step="0.05" data-set="music" /></div>
         <div class="row"><span>SWING ASSIST</span><input type="range" min="0" max="1" step="0.1" data-set="assist" /></div>
         <div class="row"><span>REDUCED MOTION</span><span class="chips" data-set="motion"><button data-v="off">OFF</button><button data-v="on">ON</button></span></div>
         <div class="row"><span>CAMERA DISTANCE</span><input type="range" min="0.7" max="1.8" step="0.05" data-set="cam" /></div>
@@ -472,7 +526,7 @@
           Hero body and animations: Quaternius (CC0).<br />
           Lettering on phones: Anton, The Anton Project Authors (OFL).</div>
       </section>
-      <div class="hint" id="hint"><kbd>↑</kbd><kbd>↓</kbd><span>choose</span><kbd>ENTER</kbd><span>select</span><kbd>ESC</kbd><span>back</span></div>
+      <div class="hint" id="hint"><kbd>↑</kbd><kbd>↓</kbd><kbd class="lr">←</kbd><kbd class="lr">→</kbd><span>choose</span><kbd>ENTER</kbd><span>select</span><kbd>ESC</kbd><span>back</span></div>
     </div>
     <script type="module" src="/src/analytics.js"></script>
     <script type="module" src="/src/main.js"></script>

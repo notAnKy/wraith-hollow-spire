@@ -1,12 +1,11 @@
 import * as THREE from 'three/webgpu'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
-import { vec3, float, abs, dot, normalize, normalWorld, positionWorld, cameraPosition, smoothstep, mix } from 'three/tsl'
+import { vec3, float, abs, dot, normalize, normalWorld, positionWorld, positionGeometry, cameraPosition, smoothstep, step, fract, max, mix, uniform } from 'three/tsl'
 import { inkKey } from '../render/ink.js'
 import { Actor } from './actor.js'
 import { Cape } from './cape.js'
+import { SUITS } from './looks.js'
 
-// Wraith's accent: hot red, the one colour on him that glows against the black suit
-const ACCENT = new THREE.Color(0xff2438)
 const damp = (k, dt) => 1 - Math.exp(-k * dt)
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const HIP = 1.0 // pitch/bank pivot height
@@ -24,7 +23,8 @@ const _qt = new THREE.Quaternion()
 // The suit, inked the way comics draw a black costume: near-black with hard blue-violet highlight
 // shapes on the side facing the light, a sharp sliver of shine, and a hot red rim where the body
 // turns away against the city behind. Unlit (it carries its own light), so it matches the city's ink.
-function inkSuit({ base = vec3(0.01, 0.01, 0.022), hi = vec3(0.07, 0.09, 0.22), shine = 0.35, rim = 0.8, side } = {}) {
+// base, hi: nodes. skin: the look it wears, for the body only (gloves, boots, lines and hatching).
+function inkSuit({ base, hi, shine = 0.35, rim = 0.8, side, skin } = {}) {
   const m = new THREE.MeshBasicNodeMaterial(side !== undefined ? { side } : {})
   const N = normalWorld
   const V = normalize(cameraPosition.sub(positionWorld))
@@ -33,13 +33,25 @@ function inkSuit({ base = vec3(0.01, 0.01, 0.022), hi = vec3(0.07, 0.09, 0.22), 
   const broad = smoothstep(0.5, 0.56, nl)
   const sliver = smoothstep(0.955, 0.968, dot(N, normalize(inkKey.dir.add(V))))
   const edge = smoothstep(0.74, 0.8, float(1).sub(abs(dot(N, V))))
+  if (skin) {
+    // the body as it was modelled, arms straight out, in metres: hands past 0.56, boots below 0.44
+    const x = abs(positionGeometry.x), y = positionGeometry.y
+    const limb = max(max(step(0.56, x), step(y, 0.44)), step(abs(y.sub(0.99)), 0.028))
+    base = mix(base, skin.limb, limb)
+    hi = mix(hi, skin.limbLight, limb)
+    // ink hatching where the light turns away
+    const hatch = step(0.74, fract(y.add(x.mul(0.8)).mul(27))).mul(step(nl, 0.2)).mul(limb.oneMinus()).mul(skin.print)
+    base = base.mul(hatch.mul(0.86).oneMinus())
+    // down the ribs and the legs, along the arms, round the cuffs and the boot tops
+    const seam = step(abs(positionGeometry.z.add(0.03)), 0.005).mul(step(0.075, x))
+    const cuff = max(step(abs(x.sub(0.56)), 0.007), step(abs(y.sub(0.44)), 0.007))
+    m.userData.line = skin.line.mul(max(seam, cuff))
+  }
   m.colorNode = base.mul(fill.mul(0.5).add(0.6)).add(hi.mul(broad)).add(vec3(0.5, 0.56, 0.8).mul(sliver).mul(shine))
   // two rims: hot red from the street on the shade side, pale moonlight on the other
   m.emissiveNode = mix(vec3(1.0, 0.12, 0.28), vec3(1.0, 0.8, 0.75), smoothstep(0.0, 0.2, nl)).mul(edge).mul(rim).mul(1.25)
+  if (skin) m.emissiveNode = m.emissiveNode.add(m.userData.line)
   return m
-}
-function suitMaterial() {
-  return inkSuit()
 }
 
 function wingShape() {
@@ -70,7 +82,16 @@ export class WraithModel {
     this.body.add(model)
     this.model = model
 
-    const suit = suitMaterial(null)
+    // what the suit's shaders read: changed by dress(), never rebuilt
+    const colour = () => uniform(new THREE.Vector3())
+    const skin = (this.skin = { body: colour(), light: colour(), limb: colour(), limbLight: colour(), line: colour(), print: uniform(0) })
+    const suit = inkSuit({ base: skin.body, hi: skin.light, skin })
+    // everything on him that glows in one colour, and how strongly
+    this.glow = []
+    const accent = (m, power) => {
+      this.glow.push([m, power])
+      return m
+    }
     model.traverse((o) => {
       if (!o.isMesh) return
       o.frustumCulled = false
@@ -81,7 +102,6 @@ export class WraithModel {
         o.visible = false // eyes and brows sit under the helmet
       }
     })
-    void suit
 
     const bone = (n) => model.getObjectByName(n)
     this.bones = {}
@@ -106,7 +126,7 @@ export class WraithModel {
     void box
 
     // ---- helmet: a smooth cowl, swept-back fins, angled white eyes, a cyan line round the visor ----
-    const helmetMat = inkSuit({ base: vec3(0.008, 0.008, 0.018), hi: vec3(0.08, 0.1, 0.26), shine: 0.6 })
+    const helmetMat = inkSuit({ base: skin.body.mul(vec3(0.8, 0.8, 0.818)), hi: skin.light.mul(vec3(1.143, 1.111, 1.182)), shine: 0.6 })
     const helmet = new THREE.Group()
     const center = headPos.clone().add(new THREE.Vector3(0, 0.085, 0)).addScaledVector(fwd, 0.015)
     helmet.position.copy(center)
@@ -129,7 +149,7 @@ export class WraithModel {
     }
     const visor = new THREE.Mesh(
       new THREE.TorusGeometry(0.115, 0.0035, 6, 40, Math.PI * 0.9),
-      new THREE.MeshBasicMaterial({ color: ACCENT.clone().multiplyScalar(4) }),
+      accent(new THREE.MeshBasicMaterial(), 4),
     )
     visor.position.set(0, -0.012, -0.012)
     visor.rotation.set(Math.PI / 2 - 0.12, 0, Math.PI * 1.05)
@@ -141,7 +161,7 @@ export class WraithModel {
     this.bones.Head.attach(helmet)
 
     // ---- emblem on the chest: an upside-down crescent split by one slash ----
-    const accentMat = new THREE.MeshBasicMaterial({ color: ACCENT.clone().multiplyScalar(4), side: THREE.DoubleSide })
+    const accentMat = accent(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 4)
     const emblem = new THREE.Group()
     emblem.position.copy(chestPos).addScaledVector(fwd, 0.17).add(new THREE.Vector3(0, 0.06, 0))
     const crescent = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.068, 20, 1, Math.PI * 0.12, Math.PI * 0.76), accentMat)
@@ -154,8 +174,8 @@ export class WraithModel {
     // ---- blade wings from the upper back ----
     const wingGeo = new THREE.ShapeGeometry(wingShape())
     const edgeGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.05, 0), new THREE.Vector3(2.2, 0.32, 0), new THREE.Vector3(1.85, -0.22, 0)])
-    const wingMat = inkSuit({ base: vec3(0.012, 0.01, 0.026), hi: vec3(0.06, 0.07, 0.18), shine: 0.2, rim: 0.5, side: THREE.DoubleSide })
-    const edgeMat = new THREE.LineBasicMaterial({ color: ACCENT.clone().multiplyScalar(5) })
+    const wingMat = inkSuit({ base: skin.body.mul(vec3(1.2, 1, 1.182)), hi: skin.light.mul(vec3(0.857, 0.778, 0.818)), shine: 0.2, rim: 0.5, side: THREE.DoubleSide })
+    const edgeMat = accent(new THREE.LineBasicMaterial(), 5)
     // a world-aligned mount on the spine: wing pivots rotate in model axes and follow the back
     const mount = new THREE.Group()
     mount.position.copy(chestPos).addScaledVector(fwd, -0.12).add(new THREE.Vector3(0, 0.12, 0))
@@ -208,6 +228,21 @@ export class WraithModel {
     this.hand = new THREE.Vector3()
     this.handOk = false
     this._q = new THREE.Quaternion()
+    this.dress(null, SUITS[0])
+  }
+
+  // a cape and a suit from looks.js; either may be left out
+  dress(cape, suit) {
+    if (cape) this.cape.dress(cape)
+    if (!suit) return
+    const S = this.skin
+    S.body.value.fromArray(suit.body)
+    S.light.value.fromArray(suit.light)
+    S.limb.value.fromArray(suit.limb ?? suit.body)
+    S.limbLight.value.fromArray(suit.limbLight ?? suit.light)
+    S.line.value.fromArray(suit.line ?? [0, 0, 0])
+    S.print.value = suit.print ?? 0
+    for (const [m, power] of this.glow) m.color.fromArray(suit.accent).multiplyScalar(power)
   }
 
   // Point one arm at a world position (a one-bone aim: elbow and wrist straightened to the bind pose).

@@ -19,11 +19,14 @@ import { btn, detectLayout, padKind, setLayout, setPad, setTouch, onLayout } fro
 import { paintSurfaces } from './render/painter.js'
 import { Menu, loadSettings } from './ui/menu.js'
 import { RaceHud } from './ui/racehud.js'
-import { Race, clock } from './race/race.js'
+import { Race, clock, medalFor } from './race/race.js'
 import { Combo } from './race/combo.js'
 import { ROUTES } from './race/routes.js'
 import { City } from './city/events.js'
 import { CityHud } from './ui/cityhud.js'
+import { Pages, TOTAL } from './city/pages.js'
+import { Wardrobe } from './hero/looks.js'
+import { WardrobePanel } from './ui/wardrobe.js'
 
 const canvas = document.getElementById('game')
 // Loading, in stages with a share of the bar each (ui/loading.js). The menu only opens at the end.
@@ -84,6 +87,8 @@ const race = new Race(scene, world, hero, player, combo, {
   },
   finish: (r) => {
     result = r
+    r.unlocked = wardrobe.news().map(([, o]) => o.name).join(' · ')
+    dressing.badge()
     slow = 0.25
     ending = 1.3
     raceHud.shout('FINISH')
@@ -118,6 +123,7 @@ const city = new City(scene, world, player, {
     sound.play('finish')
     pad.rumble(0.7, 0.8, 300)
     touch.buzz(60)
+    setTimeout(unlocks, 2600) // after the news of the catch
     if (!calm()) {
       slow = 0.3
       linger = 0.5
@@ -132,6 +138,42 @@ function dent(at, last) {
   fx.ring(at, last ? 7.5 : 5.5, 0.4)
   fx.dust(at, 7, 1)
 }
+// torn pages to find (city/pages.js), and the wardrobe they open (hero/looks.js)
+const pages = new Pages(scene, player, {
+  found: (n) => {
+    combo.add('page')
+    sound.play('page')
+    pad.rumble(0.1, 0.5, 90)
+    touch.buzz(15)
+    if (unlocks()) return
+    const next = wardrobe.nextAt()
+    cityHud.say(`PAGE ${n} OF ${TOTAL}${next ? ` · ${next} MORE FOR SOMETHING NEW TO WEAR` : ''}`, city.running)
+  },
+})
+const wardrobe = new Wardrobe(
+  () => ({
+    pages: pages.count,
+    cars: city.saved.chase?.n ?? 0,
+    drones: city.saved.drone?.n ?? 0,
+    golds: ROUTES.filter((r) => medalFor(r, race.bestOf(r)?.time ?? Infinity) === 'gold').length,
+  }),
+  (cape, suit) => {
+    player.model.dress(cape, suit)
+    fx.trail.value.fromArray(suit.accent).multiplyScalar(3.2)
+  },
+)
+const dressing = new WardrobePanel(wardrobe)
+// anything newly earned: say so once
+function unlocks() {
+  const news = wardrobe.news()
+  if (!news.length) return false
+  dressing.badge()
+  raceHud.shout(news.length > 1 ? 'NEW CLOTHES' : news[0][0] === 'cape' ? 'NEW CAPE' : 'NEW SUIT')
+  cityHud.say(`${news.map(([, o]) => o.name).join(' · ')} · IT'S IN YOUR WARDROBE`, city.running)
+  sound.play('unlock')
+  return true
+}
+let rustleIn = 0
 const hands = [new THREE.Vector3(), new THREE.Vector3()]
 // redraw every lit surface in ink: one cheap banded light instead of physically based shading
 loading.stage('INKING THE STREETS', 0.62, 0.65)
@@ -139,6 +181,7 @@ inkScene(scene)
 const hud = new Hud()
 // Sound (all synthesized, audio/sound.js). Browsers only allow audio after a click or key press.
 const sound = new Sound()
+sound.prepare()
 const wake = () => sound.start()
 addEventListener('pointerdown', wake)
 for (const type of ['pointerup', 'touchend']) addEventListener(type, wake) // iPhones only count the finger leaving
@@ -241,6 +284,7 @@ function applySettings(s, changed) {
   world.setRain(s.rain === 'on')
   sound.setRain(s.rain === 'on')
   sound.setVolume(s.volume ?? 0.8)
+  sound.setMusic(s.music ?? 0.5)
   post.setSlip(s.slip === 'on')
   rig.invertY = s.invert === 'on'
   setLayout(s.keys)
@@ -273,6 +317,7 @@ function pause() {
 }
 const menu = new Menu({
   settings,
+  wardrobe: dressing,
   onApply: applySettings,
   onPlay: () => {
     leaveRace()
@@ -475,6 +520,36 @@ function flyover(time) {
   }
 }
 
+// The wardrobe's picture: him on the Spire's roof, turning to show whatever is being tried on. He stands
+// left of the middle, or in the upper half of an upright phone, clear of the panel.
+let turn = 0
+function portrait(dt) {
+  const at = player.renderPos, wide = camera.aspect >= 1
+  const want = dressing.kind === 'cape' ? 2.35 : 0.42 // his back and shoulder, or his front
+  turn += (want + (calm() ? 0 : Math.sin(performance.now() / 2600) * 0.16) - turn) * (1 - Math.exp(-5 * dt))
+  const a = player.heading + Math.PI + turn, far = wide ? 3.5 : 4.6
+  camera.position.set(at.x + Math.sin(a) * far, at.y + 1.45, at.z + Math.cos(a) * far)
+  const side = wide ? 0.24 * far * Math.min(1.5, camera.aspect) * 0.62 : 0
+  _look.set(at.x + Math.cos(a) * side, at.y + (wide ? 0.98 : -0.05), at.z - Math.sin(a) * side)
+  camera.up.set(0, 1, 0)
+  camera.lookAt(_look)
+  const fov = wide ? 38 : 50
+  if (camera.fov !== fov) {
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
+}
+
+// the wardrobe opened from the pause menu: slide the picture over so the panel doesn't cover him
+let aside = false
+function stepAside(on) {
+  if (!on && !aside) return
+  aside = on
+  if (!on) camera.clearViewOffset()
+  else if (camera.aspect >= 1) camera.setViewOffset(innerWidth, innerHeight, innerWidth * 0.17, 0, innerWidth, innerHeight)
+  else camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.24, innerWidth, innerHeight)
+}
+
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.1)
   last = now
@@ -495,7 +570,10 @@ function frame(now) {
       while (acc >= STEP) {
         player.step(STEP, input, rig)
         race.step(STEP)
-        if (!race.active) city.step(STEP)
+        if (!race.active) {
+          city.step(STEP)
+          pages.step(STEP)
+        }
         input.consumePressed()
         acc -= STEP
       }
@@ -511,15 +589,18 @@ function frame(now) {
 
   player.render(state === 'playing' ? dt * slow : dt, state === 'playing' ? acc / STEP : 1)
   race.update(state === 'playing' ? dt * slow : 0, calm())
-  if (state === 'menu') flyover(time)
+  if (state === 'menu') menu.panel === 'wardrobe' ? portrait(dt) : flyover(time)
   else rig.follow(dt, player, player.renderPos)
+  stepAside(state === 'paused' && menu.panel === 'wardrobe')
   const quick = player.vel.length()
   fx.update(dt, camera, player.model.hands(hands), state === 'playing' && player.state !== 'ground' && !calm() ? Math.min(1, Math.max(0, (quick - 24) / 14)) : 0)
   if (phone) hideFar(camera.position)
   city.update(state === 'playing' ? dt * slow : 0, state === 'playing' ? acc / STEP : 1, time, camera, calm())
+  pages.update(dt, time, camera, calm(), !race.active)
   world.update(camera.position, time, player.vel, state === 'menu' ? camera.position : player.renderPos)
   hud.update(dt, player, camera)
-  raceHud.update(race, combo, camera, city)
+  const page = !race.active && !city.running && pages.target
+  raceHud.update(race, combo, camera, page ? { target: page, page: true } : city)
   cityHud.update(city)
   payTricks()
   // footsteps at the pace of the stride; the wind and the city every frame
@@ -538,8 +619,21 @@ function frame(now) {
       sound.step(ground > 9 ? 1.2 : 0.8)
     }
   }
+  if (state === 'playing' && !race.active && pages.gap < 28 && (rustleIn -= dt) <= 0) {
+    rustleIn = 0.9 + Math.random() * 0.9
+    sound.play('rustle', 1 - pages.gap / 32)
+  }
   sound.quarry = city.noise > 0 ? { kind: city.kind, near: city.noise, speed: city.thing.v } : null
   sound.update(dt, player.vel.length(), player.pos.y, state !== 'playing')
+  sound.music?.update(dt, {
+    speed: player.vel.length(),
+    style: combo.heat,
+    // head first and falling: the band stops and listens
+    dive: player.vel.y < -27 && (player.state === 'air' || (player.state === 'glide' && player.diving)),
+    floor: race.active ? 0.5 : city.running ? 0.45 : 0,
+    menu: state === 'menu' || state === 'result',
+    paused: state === 'paused',
+  })
   input.endFrame()
 
   // the sun-and-moon shadow map redraws every other frame: half the cost, barely visible
@@ -599,4 +693,4 @@ await loading.finish()
 menu.ready()
 
 // Handy in the browser console while tuning: __wraith.TUNE.pullMax = 45
-window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, race, combo, city, pad, touch, startRace, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }
+window.__wraith = { frame, player, rig, world, TUNE, input, renderer, scene, sound, race, combo, city, pages, wardrobe, dressing, pad, touch, startRace, get post() { return post }, menu, settings, get state() { return state }, set state(v) { state = v } }

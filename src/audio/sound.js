@@ -7,6 +7,8 @@
 //  - wind and the city are a quiet, dark bed underneath, never on top.
 // Starts on the first click or key press (browsers require it).
 
+import { Music, makeSamples } from './music.js'
+
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 
 export class Sound {
@@ -18,6 +20,14 @@ export class Sound {
     this.hornIn = 14
     this.sirenIn = 70
     this.quarry = null // { kind, near 0..1, speed }
+    this.music = null
+    this.musicVolume = 0.5
+    this.band = null // the instruments, worked out while the game loads
+  }
+
+  // a tenth of a second of work: done behind the loading bar
+  prepare() {
+    if (window.AudioContext || window.webkitAudioContext) this.band = makeSamples()
   }
 
   start() {
@@ -69,6 +79,9 @@ export class Sound {
     this.motor = this.loop(this.brown, 'lowpass', 170, 1.2, this.sfx)
     this.rotors = this.loop(this.white, 'bandpass', 520, 3.5, this.sfx)
     this.rainL = this.loop(this.white, 'highpass', 2200, 0.4, this.amb)
+    this.music = new Music(ctx, this.band ?? makeSamples(), this.master, this.verb)
+    this.music.volume = this.musicVolume
+    this.band = null
   }
 
   // stereo noise with an exponential tail: a small room the size of a street canyon
@@ -118,6 +131,10 @@ export class Sound {
   setVolume(v) {
     this.volume = clamp(v, 0, 1)
     this.applyVolume()
+  }
+  setMusic(v) {
+    this.musicVolume = clamp(v, 0, 1)
+    if (this.music) this.music.volume = this.musicVolume
   }
   toggleMute() {
     this.muted = !this.muted
@@ -335,6 +352,18 @@ export class Sound {
         break
       case 'dodge':
         this.noise({ dur: 0.32, type: 'bandpass', f0: 500, f1: 1500, q: 1.4, gain: 0.09, attack: 0.03 })
+        break
+      case 'page': // a sheet snatched out of the air, and one soft bell
+        this.noise({ dur: 0.09, type: 'bandpass', f0: 2600, f1: 1500, q: 0.9, gain: 0.05, attack: 0.01 })
+        this.noise({ dur: 0.16, type: 'bandpass', f0: 1700, f1: 3000, q: 0.9, gain: 0.045, attack: 0.03, delay: 0.08 })
+        this.tone({ dur: 0.9, f0: 587, gain: 0.028, attack: 0.008, delay: 0.1 })
+        break
+      case 'rustle': // paper turning in the wind close by
+        for (let i = 0; i < 3; i++) this.noise({ dur: 0.07 + Math.random() * 0.05, type: 'bandpass', f0: 1700 + Math.random() * 900, f1: 2300, q: 0.8, gain: 0.016 * v, attack: 0.02, delay: i * 0.09 })
+        break
+      case 'unlock':
+        this.thump({ f0: 84, f1: 40, dur: 0.4, gain: 0.35 })
+        ;[440, 587, 740, 880].forEach((f, i) => this.tone({ dur: 1.4, f0: f, gain: 0.024, attack: 0.012, delay: 0.12 + i * 0.09 }))
         break
       case 'lost':
         ;[330, 262].forEach((f, i) => this.tone({ dur: 0.5, type: 'triangle', f0: f, gain: 0.022, attack: 0.02, delay: i * 0.16 }))

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
-import { uv, vec3, float, dot, abs, normalWorld, positionWorld, cameraPosition, normalize, smoothstep, step, fract, mix, select, frontFacing, fwidth } from 'three/tsl'
+import { uv, vec2, vec3, float, dot, abs, sin, floor, length, normalWorld, positionWorld, cameraPosition, normalize, smoothstep, step, fract, mix, select, frontFacing, fwidth, uniform } from 'three/tsl'
 import { inkKey } from '../render/ink.js'
+import { CAPES, CUTS } from './looks.js'
 
 // Wraith's cape: a small cloth (99 points) simulated on the CPU, cut at the hem into five blades.
 // Red outside, deep wine inside, so he reads against the night from any side and any distance.
@@ -11,11 +12,10 @@ const COLS = 9
 const ROWS = 11
 const N = COLS * ROWS
 const STEP = 1 / 90
-const HEM = [1.42, 1.0, 1.3, 0.96, 1.62, 0.96, 1.3, 1.0, 1.42] // the blades: long and short columns in turn
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const _v = new THREE.Vector3()
 
-function capeMaterial() {
+function capeMaterial(look) {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
   const N0 = normalWorld
   const V = normalize(cameraPosition.sub(positionWorld))
@@ -25,8 +25,16 @@ function capeMaterial() {
   const w = fwidth(uv().x.mul(8.0)).max(1e-4)
   const fold = float(1).sub(smoothstep(w.mul(0.8), w.mul(1.8), f)).mul(step(uv().y, 0.72)).mul(0.65)
   const edge = smoothstep(0.7, 0.8, float(1).sub(abs(dot(N0, V))))
-  const inner = mix(vec3(0.16, 0.002, 0.03), vec3(0.62, 0.012, 0.07), lit).add(vec3(1.0, 0.3, 0.4).mul(edge).mul(0.15))
-  const outer = mix(vec3(0.4, 0.005, 0.03), vec3(1.0, 0.03, 0.07), lit)
+  const inner = mix(look.inShade, look.inLit, lit).add(look.rim.mul(edge).mul(0.15))
+  // a second colour on the outside (looks.js): 1 dots growing toward the hem, 2 rising from it, 3 stars
+  const is = (k) => step(abs(look.pattern.sub(k)), 0.5)
+  const at = vec2(uv().x.mul(15), uv().y.mul(17))
+  const dots = step(length(fract(vec2(at.x.add(at.y), at.x.sub(at.y)).mul(0.62)).sub(0.5)), smoothstep(0.25, 1.0, uv().y).mul(0.52))
+  const burn = step(float(0.8).sub(abs(fract(uv().x.mul(9)).sub(0.5)).mul(0.34)), uv().y)
+  const cell = floor(at), roll = fract(sin(dot(cell, vec2(12.9, 78.2))).mul(437.5))
+  const star = step(length(fract(at).sub(0.5)), roll.sub(0.72).mul(0.75))
+  const second = is(1).mul(dots).add(is(2).mul(burn)).add(is(3).mul(star))
+  const outer = mix(mix(look.shade, look.lit, lit), look.second.mul(mix(float(0.55), 1, lit)), second)
   m.colorNode = select(frontFacing, outer, inner).mul(float(1).sub(fold))
   return m
 }
@@ -43,7 +51,44 @@ export class Cape {
       const s = c / (COLS - 1) * 2 - 1
       this.pins.push(new THREE.Vector3(s * 0.2, 0.1 - s * s * 0.03, 0.03 - s * s * 0.05))
     }
-    // rest lengths: gathered at the shoulders, wide at the hem
+    this.cut = 'blades'
+    this.weave()
+    const geo = new THREE.BufferGeometry()
+    this.pos = new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)
+    this.nrm = new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)
+    const uvs = new Float32Array(N * 2)
+    const index = []
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const i = r * COLS + c
+      uvs[i * 2] = c / (COLS - 1)
+      uvs[i * 2 + 1] = r / (ROWS - 1)
+      if (r < ROWS - 1 && c < COLS - 1) index.push(i, i + COLS, i + 1, i + 1, i + COLS, i + COLS + 1)
+    }
+    geo.setAttribute('position', this.pos)
+    geo.setAttribute('normal', this.nrm)
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
+    geo.setIndex(index)
+    this.look = { lit: uniform(new THREE.Vector3()), shade: uniform(new THREE.Vector3()), inLit: uniform(new THREE.Vector3()), inShade: uniform(new THREE.Vector3()), rim: uniform(new THREE.Vector3()), second: uniform(new THREE.Vector3()), pattern: uniform(0) }
+    this.dress(CAPES[0])
+    this.mesh = new THREE.Mesh(geo, capeMaterial(this.look))
+    this.mesh.frustumCulled = false
+    scene.add(this.mesh)
+    this.wind = new THREE.Vector3()
+    this.lastVel = new THREE.Vector3()
+    this.push = new THREE.Vector3()
+    this.balls = [['pelvis', 0.17], ['spine_03', 0.17], ['spine_01', 0.16], ['Head', 0.15], ['thigh_l', 0.13], ['thigh_r', 0.13], ['calf_l', 0.1], ['calf_r', 0.1], ['foot_l', 0.08], ['foot_r', 0.08],
+      ['upperarm_l', 0.145], ['upperarm_r', 0.145], ['lowerarm_l', 0.11], ['lowerarm_r', 0.11], ['hand_l', 0.08], ['hand_r', 0.08]]
+      .map(([n, r]) => ({ b: bones[n], r, p: new THREE.Vector3() })).filter((o) => o.b)
+    this.acc = 0
+    this.t = 0
+    this.fresh = true
+    this.pin = this.pins.map(() => new THREE.Vector3())
+    this.pinOld = this.pins.map(() => new THREE.Vector3())
+  }
+
+  // rest lengths: gathered at the shoulders, wide at the hem
+  weave() {
+    const HEM = CUTS[this.cut]
     this.links = []
     const wide = (r) => (0.46 + 1.15 * Math.pow(r / (ROWS - 1), 0.8)) / (COLS - 1)
     const tall = (c) => HEM[c] / (ROWS - 1)
@@ -61,34 +106,17 @@ export class Cape {
         if (r < ROWS - 2) link(i, i + COLS * 2, tall(c) * 2, 0.12)
       }
     }
-    const geo = new THREE.BufferGeometry()
-    this.pos = new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)
-    this.nrm = new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)
-    const uvs = new Float32Array(N * 2)
-    const index = []
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-      const i = r * COLS + c
-      uvs[i * 2] = c / (COLS - 1)
-      uvs[i * 2 + 1] = r / (ROWS - 1)
-      if (r < ROWS - 1 && c < COLS - 1) index.push(i, i + COLS, i + 1, i + 1, i + COLS, i + COLS + 1)
-    }
-    geo.setAttribute('position', this.pos)
-    geo.setAttribute('normal', this.nrm)
-    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
-    geo.setIndex(index)
-    this.mesh = new THREE.Mesh(geo, capeMaterial())
-    this.mesh.frustumCulled = false
-    scene.add(this.mesh)
-    this.wind = new THREE.Vector3()
-    this.lastVel = new THREE.Vector3()
-    this.push = new THREE.Vector3()
-    this.balls = [['pelvis', 0.17], ['spine_03', 0.17], ['spine_01', 0.16], ['Head', 0.15], ['thigh_l', 0.13], ['thigh_r', 0.13], ['calf_l', 0.1], ['calf_r', 0.1], ['foot_l', 0.08], ['foot_r', 0.08]]
-      .map(([n, r]) => ({ b: bones[n], r, p: new THREE.Vector3() })).filter((o) => o.b)
-    this.acc = 0
-    this.t = 0
-    this.fresh = true
-    this.pin = this.pins.map(() => new THREE.Vector3())
-    this.pinOld = this.pins.map(() => new THREE.Vector3())
+  }
+
+  // a cape from looks.js
+  dress(o) {
+    const L = this.look
+    for (const k of ['lit', 'shade', 'inLit', 'inShade', 'rim']) L[k].value.fromArray(o[k])
+    L.second.value.fromArray(o.second ?? o.lit)
+    L.pattern.value = o.pattern ?? 0
+    if (o.cut === this.cut) return
+    this.cut = o.cut
+    this.weave()
   }
 
   update(dt, root, vel) {
@@ -106,7 +134,7 @@ export class Cape {
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
         const i = (r * COLS + c) * 3, p = this.pin[c]
         this.x[i] = this.old[i] = p.x + bx * (0.05 + r * 0.03)
-        this.x[i + 1] = this.old[i + 1] = p.y - (r / (ROWS - 1)) * HEM[c]
+        this.x[i + 1] = this.old[i + 1] = p.y - (r / (ROWS - 1)) * CUTS[this.cut][c]
         this.x[i + 2] = this.old[i + 2] = p.z + bz * (0.05 + r * 0.03)
         this.pinOld[c].copy(p)
       }

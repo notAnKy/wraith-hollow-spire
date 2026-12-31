@@ -59,7 +59,10 @@ Every push to `main` deploys to https://wraith-hollow-spire.vercel.app/.
 | `src/city/chase.js`, `drone.js` | The getaway car with its patrol cars; the drone. **Their difficulty is in `CHASE` and `DRONE` at the top** |
 | `src/city/path.js`, `signal.js`, `ribbon.js` | A route through the streets, made up as it goes; the mark in the sky; the teal trail |
 | `src/ui/cityhud.js` | Name, clock, pips and the line of advice |
+| `src/city/pages.js` | The 40 torn pages: where they are (`SPOTS`), how they look, picking them up |
+| `src/hero/looks.js`, `src/ui/wardrobe.js` | Every cape and suit, what each one asks for, what he wears; the wardrobe panel |
 | `src/audio/sound.js` | Every sound, made in code |
+| `src/audio/music.js` | The music: instruments (`makeSamples`), the notes (`BARS`, `TUNE`, `LINE`), and at what speed each one joins (`LAYERS`) |
 
 The world is the same on every load (seeded random). Collision is axis-aligned boxes in `world.boxes`. Physics steps at 120 Hz; yaw 0 looks down -Z; 1 unit is 1 m.
 
@@ -73,6 +76,9 @@ The world is the same on every load (seeded random). Collision is axis-aligned b
 - **The ghost reads a stand-in player.** If the hero model starts using a new field of `player`, add it to `Recorder` and `Ghost` in `ghost.js` too.
 - **City events are built before `inkScene`** and stay in the scene, hidden, so the warm-up draws them. They roll their own dice (`City.random`), never `Math.random`, or the rest of the game stops playing out the same way twice.
 - **The chase talks to the traffic through `world.guests`:** `avoid` is what cars pull over for, `boxes` is what the stopped car adds to collision. Both are refilled every frame. `StreetPath` only uses streets -8 to 7, which are clear down the middle: check again if something is built in a road.
+- **`SPOTS` in `pages.js` is saved by position in the list.** Never reorder it or remove from it: add at the end. If a building moves, check that no page is now inside a wall.
+- **Clothes only set uniforms** (`dress()` in `wraith.js` and `cape.js`). A new look must not need a new material, or changing clothes would stall the game. Anything that glows in his accent colour goes in `model.glow`.
+- **Music has its own dice**, like the city. It plans notes 0.32 s ahead, so a slow frame doesn't break the beat. To check a change without ears, render it with an `OfflineAudioContext` and measure tuning, peak and loudness: plucked strings go flat if the loop's filter delay isn't subtracted.
 - **After teleporting him**, use `player.place()`: it emits `reset`, which re-hangs the cape and turns the camera.
 - **First sight costs a pause.** A shader or shape the graphics card meets mid-game stalls it for 50 to 250 ms. The loading step in `main.js` therefore draws everything once, hidden and off-screen things included. Have new meshes in the scene before it runs, even if hidden. Shaders are built with `post.prepare()`, not `renderer.compileAsync(scene)`, which builds them for the wrong target.
 - **The game only loads `src/assets/city.glb` and `hero.glb`** (about 3 MB sent, down from 48). The originals in `public/assets/` are the source and nothing loads them. To use another model, or a clip that is not in `CLIPS`, add it in `tools/pack-assets.py` and run `python tools/pack-assets.py` (needs Pillow). Only colour maps are kept, because the ink look ignores the rest.

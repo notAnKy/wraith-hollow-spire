@@ -64,6 +64,16 @@ While you roam, a big red **signal** lights up in the sky. Go to it and somethin
 
 A teal arrow shows where it went. Not interested? Ignore the signal, or turn off **City events** in Settings. Nothing happens during races. Your best times are saved in your browser.
 
+## Torn pages and the wardrobe
+
+Forty torn comic pages are scattered over the city: on roofs, in the streets and in mid-air. Stand still for a moment and an arrow points to the nearest one.
+
+They unlock **capes** and **suits**, from 3 pages up to all 40. Four pieces ask for something else: catch drones, stop getaway cars, or win gold in every race. Change clothes under WARDROBE, in the main menu or while paused. You can try on anything, even what's still locked. It changes only how he looks, never how he moves.
+
+## Music
+
+The band follows your speed: almost nothing when you stand still, everyone playing at full swing. Dive and it drops away until you pull out. It has its own volume in Settings, and M mutes all sound.
+
 The keyboard layout (QWERTY or AZERTY) can be set in Settings.
 
 ## Run it yourself
@@ -79,7 +89,7 @@ Then open http://localhost:5173. Needs Node 22 or newer.
 
 ## How it's made
 
-The city, its shaders and every sound are made in code. [DESIGN.md](DESIGN.md) covers the look and the movement, [CLAUDE.md](CLAUDE.md) the code.
+The city, its shaders, every sound and the music are made in code. [DESIGN.md](DESIGN.md) covers the look and the movement, [CLAUDE.md](CLAUDE.md) the code.
 
 ## Credits
 

@@ -74,6 +74,7 @@ export class RaceHud {
       this.goal.className = name ?? 'none'
     }
     this.arrow.classList.toggle('city', !race.active && !!elsewhere?.running)
+    this.arrow.classList.toggle('page', !race.active && !!elsewhere?.page)
     this.pointTo(race.target ?? elsewhere?.target, camera)
 
     this.style.classList.toggle('on', combo.heat > 0.02)

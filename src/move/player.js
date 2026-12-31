@@ -115,6 +115,7 @@ export class Player {
 
     // the line snakes as it flies out and snaps straight when it bites
     const lineMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xff2438).multiplyScalar(4) })
+    this.model.glow.push([lineMat, 4]) // it takes the colour of his suit (looks.js)
     this.ripple = uniform(0)
     this.lineLen = uniform(1)
     const along = positionGeometry.y
